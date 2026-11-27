@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Watchlist Notifier</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#0f1420">
 <style>
   :root {
     --bg:#0f1420; --card:#171e2e; --card2:#1d2638; --line:#2a3550; --text:#e6e9f2; --muted:#8e98b3;
@@ -131,7 +133,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="logo">🔔</div>
+    <img class="logo" src="/favicon.svg" alt="">
     <div><h1>Watchlist Notifier</h1><p>Emails your Seerr users when their watchlist titles are ready</p></div>
     <div class="spacer"></div>
     <span class="pill" id="pill">Off</span>
@@ -252,7 +254,7 @@
 
 <div class="login" id="login" hidden>
   <form id="loginForm" autocomplete="on">
-    <div class="logo">🔔</div>
+    <img class="logo" src="/favicon.svg" alt="">
     <h1>Watchlist Notifier</h1>
     <p class="sub">Sign in with your Seerr admin account</p>
     <div class="field" id="loginUrlField" hidden><label for="loginSeerrUrl">Seerr address<span class="req">Required</span></label><input class="input" id="loginSeerrUrl" placeholder="http://seerr:5055"><span class="hint">Only needed the first time.</span></div>

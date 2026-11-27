@@ -7,6 +7,7 @@ import { createMediaServers } from './mediaserver.js';
 import { applyNewUsers } from './users.js';
 
 const page = fs.readFileSync(new URL('../public/index.html', import.meta.url));
+const icon = fs.readFileSync(new URL('../public/favicon.svg', import.meta.url));
 
 function send(res, code, body, type = 'application/json') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -105,6 +106,10 @@ export function startWebServer({ config, settings, state, getSeerr, connection, 
     try {
       if (url.pathname === '/health') return send(res, 200, { ok: true });
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, page, 'text/html; charset=utf-8');
+      if (req.method === 'GET' && (url.pathname === '/favicon.svg' || url.pathname === '/favicon.ico')) {
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+        return res.end(icon);
+      }
 
       if (req.method === 'GET' && url.pathname === '/api/login-info') {
         return send(res, 200, { needsSeerrUrl: !hasSeerrUrl(), seerrUrl: resolveConnection(settings.data).seerrUrl });

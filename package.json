@@ -1,6 +1,6 @@
 {
   "name": "seerr-watchlist-notifier",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Email Seerr users when movies and episodes from their watchlist become available (Jellyfin & Plex)",
   "type": "module",
   "main": "src/index.js",
