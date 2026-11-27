@@ -7,6 +7,7 @@ import { Mailer, createTransport } from './mailer.js';
 import { runCheck } from './checker.js';
 import { applyNewUsers } from './users.js';
 import { startWebServer } from './web.js';
+import { loadSecret, unsubscribeToken } from './auth.js';
 
 const settings = new JsonStore(path.join(config.dataDir, 'settings.json'), defaultSettings);
 const state = new JsonStore(path.join(config.dataDir, 'state.json'), { users: {}, history: [] });
@@ -28,10 +29,16 @@ async function getMainSettings() {
   return mainSettings || {};
 }
 
+const secret = loadSecret(config.dataDir);
 const mailer = new Mailer({
   getTransport: () => createTransport(config, getSeerr()),
   getLanguage: () => settings.data.language,
   getAppTitle: async () => (mainSettings || (await getMainSettings())).applicationTitle || 'Seerr',
+  // No public address set means no unsubscribe link: a LAN-only link would not work from outside.
+  getUnsubscribeUrl: (user) => {
+    const base = connection().publicUrl;
+    return base ? `${base}/unsubscribe/${unsubscribeToken(secret, user.id)}` : null;
+  },
 });
 
 const status = { running: false, lastRun: null, lastSummary: null, lastError: null, nextRun: null };

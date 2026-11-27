@@ -20,6 +20,8 @@ export const config = {
   jellyfinApiKey: env.JELLYFIN_API_KEY || '',
   plexUrl: trimSlash(env.PLEX_URL || ''),
   plexToken: env.PLEX_TOKEN || '',
+  // This service's address as seen from the internet, used for unsubscribe links.
+  publicUrl: trimSlash(env.NOTIFIER_PUBLIC_URL || ''),
 
   // Optional SMTP override. When SMTP_HOST is empty, Seerr's email settings are used.
   smtp: {
@@ -36,7 +38,7 @@ export const config = {
  * Connection fields the settings page can change. Values saved there win over env vars.
  * Empty Jellyfin/Plex addresses are read from Seerr's own settings.
  */
-export const CONNECTION_FIELDS = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken'];
+export const CONNECTION_FIELDS = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken', 'publicUrl'];
 export const SECRET_FIELDS = ['seerrApiKey', 'jellyfinApiKey', 'plexToken'];
 
 /** Defaults for the settings the admin can change in the web page. */
@@ -55,6 +57,7 @@ export const defaultSettings = {
   jellyfinApiKey: '',
   plexUrl: '',
   plexToken: '',
+  publicUrl: '',
 };
 
 /** The connection values in effect: the settings page first, then env vars. */

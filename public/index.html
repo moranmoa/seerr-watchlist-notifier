@@ -248,6 +248,12 @@
     </section>
 
     <section class="card">
+      <h2>Unsubscribe link<span class="opt-tag">Optional</span></h2>
+      <p class="desc">Adds an "Unsubscribe" link to every email. It needs this service's address as seen from the internet, through your reverse proxy. Only the <code>/unsubscribe/</code> path needs to be public. Leave empty to send emails without the link.</p>
+      <div class="field"><label for="publicUrl">Public address</label><input class="input" id="publicUrl" placeholder="https://notify.example.com"><span class="hint" id="publicUrlHint"></span></div>
+    </section>
+
+    <section class="card">
       <h2>General</h2>
       <div class="two">
         <div class="field"><label for="intervalMinutes">Check every (minutes)</label><input class="input" id="intervalMinutes" type="number" min="5" max="1440"></div>
@@ -280,7 +286,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const CONN = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken'];
+const CONN = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken', 'publicUrl'];
 const SECRET = ['seerrApiKey', 'jellyfinApiKey', 'plexToken'];
 const USERS_SHOWN = 6;
 let settings = {}, users = [], showAllUsers = false;

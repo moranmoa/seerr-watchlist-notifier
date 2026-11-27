@@ -48,6 +48,21 @@ export function readSession(secret, req) {
   }
 }
 
+/**
+ * Unsubscribe links: the user id plus a signature, so a link works without
+ * signing in but can't be guessed or changed to another user's id.
+ */
+export function unsubscribeToken(secret, userId) {
+  return `${userId}-${sign(secret, `unsubscribe:${userId}`).slice(0, 22)}`;
+}
+
+export function readUnsubscribeToken(secret, token) {
+  const m = /^(\d+)-([A-Za-z0-9_-]{22})$/.exec(String(token || ''));
+  if (!m) return null;
+  const expected = sign(secret, `unsubscribe:${m[1]}`).slice(0, 22);
+  return crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(expected)) ? Number(m[1]) : null;
+}
+
 export function samePassword(a, b) {
   const ha = crypto.createHash('sha256').update(String(a)).digest();
   const hb = crypto.createHash('sha256').update(String(b)).digest();

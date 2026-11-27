@@ -36,6 +36,30 @@ Only Seerr users with the *Admin* or *Manage Settings* permission can sign in. P
 
 On the main page you choose movies and/or episodes, see the status and recent emails, and switch users on or off. **Add new Seerr users automatically** decides whether people who join Seerr later get emails right away or start switched off.
 
+## Unsubscribe link
+
+Each email can carry an **Unsubscribe** link, plus the `List-Unsubscribe` headers that make Gmail and Outlook show their own unsubscribe button. The link is signed per user, so it works without signing in but can't be guessed. Opening it shows a page with a button. A user who unsubscribes is switched off in the user list, and can switch emails back on from the same page.
+
+The link must be reachable from the internet. Set **Settings → Unsubscribe link → Public address** (or `NOTIFIER_PUBLIC_URL`) to an address your reverse proxy forwards to this service, and expose **only** the `/unsubscribe/` path. Keep the rest (the settings page and `/api/`) on your LAN. Example for nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name notify.example.com;
+    # ssl_certificate ...; ssl_certificate_key ...;
+
+    location ^~ /unsubscribe/ {
+        proxy_pass http://192.168.1.10:5056;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    location / { return 404; }
+}
+```
+
+Without a public address, emails are sent without the link.
+
 ## Updates
 
 Every push to `main` is tested and published as `ghcr.io/moranmoa/seerr-watchlist-notifier:latest` (amd64 and arm64). Version tags such as `v1.2.0` also publish `1.2.0` and `1.2`. The example compose file includes [Watchtower](https://containrrr.dev/watchtower/), which checks hourly and updates the container when a new `latest` image appears. Settings and state in `/data` are kept across updates.
@@ -54,6 +78,7 @@ Connections are normally set on the settings page. The environment variables bel
 | `PLEX_TOKEN` | Plex only | Needed for episode-level checks on Plex. Without it, shows on Plex are checked per season |
 | `PLEX_URL` | no | Default: read from Seerr's Plex settings |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Use these instead of Seerr's email settings |
+| `NOTIFIER_PUBLIC_URL` | no | Public address for unsubscribe links (also on the settings page) |
 | `PORT` | no | Settings page port, default `5056` |
 | `DATA_DIR` | no | Where settings and state are stored, default `/data` in Docker |
 

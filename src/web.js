@@ -1,7 +1,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import { CONNECTION_FIELDS, SECRET_FIELDS, publicSettings, resolveConnection, trimSlash } from './config.js';
-import { clearCookie, loadSecret, readSession, samePassword, seerrLogin, sessionCookie } from './auth.js';
+import { clearCookie, loadSecret, readSession, readUnsubscribeToken, samePassword, seerrLogin, sessionCookie } from './auth.js';
+import { renderUnsubscribePage } from './unsubscribe.js';
 import { SeerrClient } from './seerr.js';
 import { createMediaServers } from './mediaserver.js';
 import { applyNewUsers, isEmail } from './users.js';
@@ -14,12 +15,17 @@ function send(res, code, body, type = 'application/json') {
   res.end(type === 'application/json' ? JSON.stringify(body) : body);
 }
 
-async function readJson(req) {
+async function readBody(req) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
     if (raw.length > 100_000) throw new Error('Body too large');
   }
+  return raw;
+}
+
+async function readJson(req) {
+  const raw = await readBody(req);
   return raw ? JSON.parse(raw) : {};
 }
 
@@ -32,7 +38,7 @@ function checkUrl(value, label) {
   return url;
 }
 
-const URL_LABELS = { seerrUrl: 'Seerr URL', jellyfinUrl: 'Jellyfin URL', plexUrl: 'Plex URL' };
+const URL_LABELS = { seerrUrl: 'Seerr URL', jellyfinUrl: 'Jellyfin URL', plexUrl: 'Plex URL', publicUrl: 'Public address' };
 
 /** Validates the settings the page is allowed to change. */
 function cleanSettings(body) {
@@ -109,6 +115,34 @@ export function startWebServer({ config, settings, state, getSeerr, connection, 
       if (req.method === 'GET' && (url.pathname === '/favicon.svg' || url.pathname === '/favicon.ico')) {
         res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
         return res.end(icon);
+      }
+
+      // Public unsubscribe page (the only part meant to be exposed through a reverse proxy).
+      // GET only shows a button, because mail scanners open links in emails on their own.
+      // POST changes the setting; a POST without a form action is the RFC 8058 one-click unsubscribe.
+      const unsub = /^\/unsubscribe\/([^/]+)$/.exec(url.pathname);
+      if (unsub && (req.method === 'GET' || req.method === 'POST')) {
+        const lang = settings.data.language;
+        const appTitle = await mailer.getAppTitle().catch(() => 'Seerr');
+        const userId = readUnsubscribeToken(secret, unsub[1]);
+        const html = (code, state, name) =>
+          send(res, code, renderUnsubscribePage({ state, lang, name, appTitle }), 'text/html; charset=utf-8');
+        if (userId == null) return html(404, 'invalid');
+
+        const user = await getSeerr().get(`/user/${userId}`).catch(() => null);
+        const name = user?.displayName || user?.username || '';
+        const off = settings.data.disabledUsers.includes(userId);
+        if (req.method === 'GET') return html(200, off ? 'done' : 'ask', name);
+
+        const action = new URLSearchParams(await readBody(req)).get('action');
+        if (action === 'resubscribe') {
+          settings.update({ disabledUsers: settings.data.disabledUsers.filter((id) => id !== userId) });
+          console.log(`[unsubscribe] User ${userId} turned emails back on`);
+          return html(200, 'back', name);
+        }
+        if (!off) settings.update({ disabledUsers: [...settings.data.disabledUsers, userId] });
+        console.log(`[unsubscribe] User ${userId} unsubscribed`);
+        return html(200, 'done', name);
       }
 
       if (req.method === 'GET' && url.pathname === '/api/login-info') {

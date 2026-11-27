@@ -12,6 +12,7 @@ const TEXT = {
     seasons: (list) => `New seasons: ${list}`,
     open: 'Open',
     footer: (app) => `You get this email because these titles are on your ${app} watchlist.`,
+    unsubscribe: 'Unsubscribe from these emails',
     testSubject: (app) => `${app} watchlist notifier: test email`,
     testBody: 'If you can read this, email notifications are working.',
   },
@@ -26,6 +27,7 @@ const TEXT = {
     seasons: (list) => `עונות חדשות: ${list}`,
     open: 'פתח',
     footer: (app) => `קיבלת את המייל הזה כי הכותרים האלה נמצאים ברשימת הצפייה שלך ב-${app}.`,
+    unsubscribe: 'להפסקת המיילים האלה',
     testSubject: (app) => `${app}: מייל בדיקה של התראות רשימת הצפייה`,
     testBody: 'אם אתה רואה את המייל הזה, התראות המייל עובדות.',
   },
@@ -57,7 +59,7 @@ export function formatEpisodes(keys) {
   return out.join(', ');
 }
 
-export function renderDigest({ user, items, lang, appTitle }) {
+export function renderDigest({ user, items, lang, appTitle, unsubscribeUrl }) {
   const t = TEXT[lang] || TEXT.en;
   const name = user.displayName || user.username || user.email;
   const subject = items.length === 1 ? t.subjectOne(appTitle, items[0].title) : t.subjectMany(appTitle, items.length);
@@ -85,10 +87,17 @@ export function renderDigest({ user, items, lang, appTitle }) {
 <p>${esc(t.hello(name))}</p>
 <p>${esc(t.intro)}</p>
 <table cellspacing="0" cellpadding="0" style="border-collapse:collapse">${rows}</table>
-<p style="color:#888;font-size:12px;margin-top:24px">${esc(t.footer(appTitle))}</p>
+<p style="color:#888;font-size:12px;margin-top:24px">${esc(t.footer(appTitle))}${
+    unsubscribeUrl ? `<br><a href="${esc(unsubscribeUrl)}" style="color:#888">${esc(t.unsubscribe)}</a>` : ''
+  }</p>
 </body></html>`;
 
-  const text = [t.hello(name), '', t.intro, '', ...items.map((n) => `- ${n.title}: ${line(n)}\n  ${n.url}`), '', t.footer(appTitle)].join('\n');
+  const text = [
+    t.hello(name), '', t.intro, '',
+    ...items.map((n) => `- ${n.title}: ${line(n)}\n  ${n.url}`),
+    '', t.footer(appTitle),
+    ...(unsubscribeUrl ? [`${t.unsubscribe}: ${unsubscribeUrl}`] : []),
+  ].join('\n');
   return { subject, html, text };
 }
 
@@ -125,16 +134,22 @@ export async function createTransport(config, seerr) {
 
 export class Mailer {
   /** getTransport is called per send, so SMTP changes in Seerr are picked up. */
-  constructor({ getTransport, getLanguage, getAppTitle }) {
+  constructor({ getTransport, getLanguage, getAppTitle, getUnsubscribeUrl = () => null }) {
     this.getTransport = getTransport;
     this.getLanguage = getLanguage;
     this.getAppTitle = getAppTitle;
+    this.getUnsubscribeUrl = getUnsubscribeUrl;
   }
 
   async sendDigest(user, items) {
     const { transport, from } = await this.getTransport();
-    const msg = renderDigest({ user, items, lang: this.getLanguage(), appTitle: await this.getAppTitle() });
-    await transport.sendMail({ from, to: user.email, ...msg });
+    const unsubscribeUrl = this.getUnsubscribeUrl(user);
+    const msg = renderDigest({ user, items, lang: this.getLanguage(), appTitle: await this.getAppTitle(), unsubscribeUrl });
+    // Lets Gmail/Outlook show their own one-click "Unsubscribe" button (RFC 8058).
+    const headers = unsubscribeUrl
+      ? { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+      : {};
+    await transport.sendMail({ from, to: user.email, headers, ...msg });
   }
 
   async sendTest(to) {

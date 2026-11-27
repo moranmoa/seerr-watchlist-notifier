@@ -187,3 +187,20 @@ test('a changed email is used on the next check', async () => {
   assert.equal(sent[0].user.email, 'dana.new@example.com');
   assert.deepEqual(sent[0].items[0].added, ['S01E03'], 'history is kept, only the new episode is sent');
 });
+
+test('unsubscribe tokens are tied to one user and cannot be forged', async () => {
+  const { unsubscribeToken, readUnsubscribeToken } = await import('../src/auth.js');
+  const t = unsubscribeToken('s3cret', 7);
+  assert.equal(readUnsubscribeToken('s3cret', t), 7);
+  assert.equal(readUnsubscribeToken('s3cret', t.replace(/^7-/, '8-')), null, 'changing the id breaks it');
+  assert.equal(readUnsubscribeToken('other', t), null, 'another secret breaks it');
+  assert.equal(readUnsubscribeToken('s3cret', 'garbage'), null);
+});
+
+test('digest has an unsubscribe link only when a public address is set', () => {
+  const base = { user: { displayName: 'Dana' }, items: [{ kind: 'movie', title: 'Film', url: 'http://x' }], lang: 'en', appTitle: 'Seerr' };
+  assert.doesNotMatch(renderDigest(base).html, /unsubscribe/i);
+  const msg = renderDigest({ ...base, unsubscribeUrl: 'https://n.example/unsubscribe/1-abc' });
+  assert.match(msg.html, /href="https:\/\/n\.example\/unsubscribe\/1-abc"/);
+  assert.match(msg.text, /Unsubscribe from these emails: https:\/\/n\.example\/unsubscribe\/1-abc/);
+});
