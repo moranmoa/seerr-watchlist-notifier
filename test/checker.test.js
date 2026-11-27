@@ -140,3 +140,16 @@ test('renderDigest escapes titles and supports Hebrew', () => {
   assert.match(msg.html, /&lt;b&gt;Film/);
   assert.match(msg.subject, /זמין עכשיו/);
 });
+
+test('Jellyfin requests use the MediaBrowser Authorization header', async () => {
+  const { JellyfinClient } = await import('../src/mediaserver.js');
+  let seen;
+  const fetchImpl = async (url, opts) => {
+    seen = opts.headers;
+    return { ok: true, json: async () => ({ Items: [{ ParentIndexNumber: 1, IndexNumber: 2, LocationType: 'FileSystem' }] }) };
+  };
+  const jf = new JellyfinClient({ url: 'http://jf', apiKey: 'secret', fetchImpl });
+  assert.deepEqual(await jf.getEpisodes('abc'), ['S01E02']);
+  assert.match(seen.Authorization, /^MediaBrowser .*Token="secret"/);
+  assert.equal(seen['X-Emby-Token'], undefined);
+});

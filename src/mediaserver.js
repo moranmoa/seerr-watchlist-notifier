@@ -15,9 +15,20 @@ export class JellyfinClient {
     this.fetch = fetchImpl;
   }
 
+  /**
+   * Same auth header Seerr uses. Jellyfin 10.11+ turns the older X-Emby-Token
+   * header off by default and answers 401 to it.
+   */
+  headers() {
+    return {
+      Authorization: `MediaBrowser Client="Seerr Watchlist Notifier", Device="Seerr Watchlist Notifier", DeviceId="seerr-watchlist-notifier", Version="1", Token="${this.apiKey}"`,
+      Accept: 'application/json',
+    };
+  }
+
   async ping() {
     const res = await this.fetch(`${this.url}/System/Info`, {
-      headers: { 'X-Emby-Token': this.apiKey, Accept: 'application/json' },
+      headers: this.headers(),
     });
     if (!res.ok) throw new Error(`Jellyfin answered ${res.status}${res.status === 401 ? ' (wrong API key?)' : ''}`);
     const info = await res.json();
@@ -28,7 +39,7 @@ export class JellyfinClient {
   async getEpisodes(seriesId) {
     const res = await this.fetch(
       `${this.url}/Shows/${encodeURIComponent(seriesId)}/Episodes?IsMissing=false&Fields=LocationType`,
-      { headers: { 'X-Emby-Token': this.apiKey, Accept: 'application/json' } }
+      { headers: this.headers() }
     );
     if (!res.ok) throw new Error(`Jellyfin episodes for ${seriesId} failed: ${res.status}`);
     const data = await res.json();
