@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchlist Notifier</title>
+<style>
+  :root { --bg:#111827; --card:#1f2937; --line:#374151; --text:#e5e7eb; --muted:#9ca3af; --accent:#6366f1; --ok:#22c55e; --bad:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  label.row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+  label.row:last-child { border-bottom:0; }
+  .hint { color:var(--muted); font-size:13px; }
+  input[type=number], input[type=email], select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  input[type=number] { width:90px; }
+  input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .inline { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .stat { display:grid; grid-template-columns:max-content 1fr; gap:4px 16px; }
+  .stat dt { color:var(--muted); }
+  .stat dd { margin:0; }
+  .err { color:var(--bad); }
+  .ok { color:var(--ok); }
+  ul.hist { list-style:none; margin:0; padding:0; max-height:320px; overflow:auto; }
+  ul.hist li { padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--card); border:1px solid var(--line); padding:8px 14px; border-radius:6px; display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Watchlist Notifier</h1>
+  <p class="sub">Emails Seerr users when movies and episodes from their watchlist become available.</p>
+
+  <section>
+    <h2>Settings</h2>
+    <label class="row"><span><b>Enable notifications</b><br><span class="hint">When off, nothing is checked and no email is sent.</span></span><input type="checkbox" id="enabled"></label>
+    <label class="row"><span>Movies become available</span><input type="checkbox" id="notifyMovies"></label>
+    <label class="row"><span>New episodes of shows</span><input type="checkbox" id="notifyEpisodes"></label>
+    <label class="row"><span>Check every (minutes)</span><input type="number" id="intervalMinutes" min="5" max="1440"></label>
+    <label class="row"><span>Email language</span><select id="language"><option value="en">English</option><option value="he">עברית</option></select></label>
+  </section>
+
+  <section>
+    <h2>Status</h2>
+    <dl class="stat" id="status"></dl>
+    <div class="inline" style="margin-top:12px"><button id="run">Run check now</button></div>
+  </section>
+
+  <section>
+    <h2>Users</h2>
+    <p class="hint" style="margin-top:0">Untick a user to stop their emails. Users without an email address in Seerr are skipped.</p>
+    <div id="users" class="hint">Loading…</div>
+  </section>
+
+  <section>
+    <h2>Test email</h2>
+    <div class="inline"><input type="email" id="testTo" placeholder="you@example.com"><button id="test">Send test</button></div>
+  </section>
+
+  <section>
+    <h2>Recent emails</h2>
+    <ul class="hist" id="history"></ul>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let settings = {};
+
+function toast(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = bad ? 'err' : '';
+  t.style.display = 'block';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (t.style.display = 'none'), 3000);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function renderStatus({ status, history }) {
+  const s = status.lastSummary;
+  $('status').innerHTML = `
+    <dt>State</dt><dd>${status.running ? 'Checking…' : settings.enabled ? '<span class="ok">On</span>' : 'Off'}</dd>
+    <dt>Last check</dt><dd>${fmt(status.lastRun)}</dd>
+    <dt>Next check</dt><dd>${fmt(status.nextRun)}</dd>
+    ${s ? `<dt>Last result</dt><dd>${s.users} users, ${s.items} watchlist items, ${s.emails} emails sent</dd>` : ''}
+    ${status.lastError ? `<dt>Error</dt><dd class="err">${esc(status.lastError)}</dd>` : ''}
+    ${s && s.errors.length ? `<dt>Warnings</dt><dd class="err">${s.errors.map(esc).join('<br>')}</dd>` : ''}`;
+  $('run').disabled = status.running;
+  $('history').innerHTML = history.length
+    ? history.map((h) => `<li><span class="hint">${fmt(h.at)}</span> · <b>${esc(h.user)}</b>: ${h.items.map(esc).join(', ')}</li>`).join('')
+    : '<li class="hint">No emails sent yet.</li>';
+}
+
+async function refresh() {
+  const data = await api('/api/status');
+  settings = data.settings;
+  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes']) $(k).checked = settings[k];
+  if (document.activeElement !== $('intervalMinutes')) $('intervalMinutes').value = settings.intervalMinutes;
+  $('language').value = settings.language;
+  renderStatus(data);
+}
+
+async function save(patch) {
+  try {
+    settings = await api('/api/settings', patch);
+    toast('Saved');
+    refresh();
+  } catch (e) { toast(e.message, true); refresh(); }
+}
+
+for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes']) $(k).onchange = (e) => save({ [k]: e.target.checked });
+$('intervalMinutes').onchange = (e) => save({ intervalMinutes: e.target.value });
+$('language').onchange = (e) => save({ language: e.target.value });
+
+$('run').onclick = async () => {
+  try { await api('/api/run', {}); toast('Check started'); setTimeout(refresh, 500); } catch (e) { toast(e.message, true); }
+};
+$('test').onclick = async () => {
+  $('test').disabled = true;
+  try { await api('/api/test-email', { to: $('testTo').value }); toast('Test email sent'); } catch (e) { toast(e.message, true); }
+  $('test').disabled = false;
+};
+
+async function loadUsers() {
+  try {
+    const users = await api('/api/users');
+    $('users').className = '';
+    $('users').innerHTML = users.map((u) => `
+      <label class="row"><span>${esc(u.name)} <span class="hint">${u.email ? esc(u.email) : 'no email'}</span></span>
+      <input type="checkbox" data-id="${u.id}" ${u.enabled ? 'checked' : ''} ${u.email ? '' : 'disabled'}></label>`).join('');
+    $('users').querySelectorAll('input').forEach((cb) => (cb.onchange = () => {
+      const off = [...$('users').querySelectorAll('input:not(:checked)')].map((x) => Number(x.dataset.id));
+      save({ disabledUsers: off });
+    }));
+  } catch (e) { $('users').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+refresh().catch((e) => toast(e.message, true));
+loadUsers();
+setInterval(() => refresh().catch(() => {}), 10000);
+</script>
+</body>
+</html>

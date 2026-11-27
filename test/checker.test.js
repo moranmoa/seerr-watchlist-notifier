@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runCheck } from '../src/checker.js';
+import { formatEpisodes, renderDigest } from '../src/mailer.js';
+import { defaultSettings } from '../src/config.js';
+
+function setup() {
+  const db = {
+    users: [
+      { id: 1, displayName: 'Dana', email: 'dana@example.com' },
+      { id: 2, displayName: 'NoMail', email: '' },
+    ],
+    watchlists: { 1: [{ tmdbId: 10, mediaType: 'movie', title: 'Film' }, { tmdbId: 20, mediaType: 'tv', title: 'Show' }] },
+    movies: { 10: { title: 'Film', mediaInfo: { status: 3 } } },
+    tv: { 20: { name: 'Show', mediaInfo: { status: 4, jellyfinMediaId: 'jf20' } } },
+    episodes: { jf20: ['S01E01', 'S01E02'] },
+  };
+  const seerr = {
+    getUsers: async () => db.users,
+    getWatchlist: async (id) => db.watchlists[id] || [],
+    getMovie: async (id) => db.movies[id],
+    getTv: async (id) => db.tv[id],
+  };
+  const jellyfin = { getEpisodes: async (id) => db.episodes[id] };
+  const sent = [];
+  const mailer = { sendDigest: async (user, items) => sent.push({ user, items }) };
+  const state = { data: {} };
+  const settings = structuredClone(defaultSettings);
+  const run = () =>
+    runCheck({
+      seerr,
+      mediaServers: { jellyfin, plex: null },
+      settings,
+      state,
+      mailer,
+      links: { item: (t, id) => `http://seerr/${t}/${id}` },
+      log: { warn() {} },
+    });
+  return { db, sent, state, settings, run, mailer };
+}
+
+test('first run only records a baseline', async () => {
+  const { run, sent, state } = setup();
+  const summary = await run();
+  assert.equal(summary.emails, 0);
+  assert.equal(sent.length, 0);
+  assert.deepEqual(state.data.users[1].items['tv:20'].episodes, ['S01E01', 'S01E02']);
+  assert.equal(state.data.users[2], undefined, 'users without email are skipped');
+});
+
+test('new episodes and newly available movies are emailed once', async () => {
+  const { db, run, sent } = setup();
+  await run();
+  db.episodes.jf20.push('S01E03', 'S01E04');
+  db.movies[10].mediaInfo.status = 5;
+  await run();
+  assert.equal(sent.length, 1, 'one digest email per user');
+  const items = sent[0].items;
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.find((i) => i.kind === 'movie').url, 'http://seerr/movie/10');
+  assert.deepEqual(items.find((i) => i.kind === 'episodes').added, ['S01E03', 'S01E04']);
+
+  await run();
+  assert.equal(sent.length, 1, 'nothing new, nothing sent');
+});
+
+test('a failed send is retried next run', async () => {
+  const { db, run, sent, mailer } = setup();
+  await run();
+  db.episodes.jf20.push('S01E03');
+  const real = mailer.sendDigest;
+  mailer.sendDigest = async () => { throw new Error('SMTP down'); };
+  const summary = await run();
+  assert.equal(summary.errors.length, 1);
+  mailer.sendDigest = real;
+  await run();
+  assert.deepEqual(sent[0].items[0].added, ['S01E03']);
+});
+
+test('a show that was not on the server yet notifies when it arrives', async () => {
+  const { db, run, sent } = setup();
+  db.tv[20].mediaInfo = { status: 2 };
+  await run();
+  db.tv[20].mediaInfo = { status: 4, jellyfinMediaId: 'jf20' };
+  await run();
+  assert.deepEqual(sent[0].items[0].added, ['S01E01', 'S01E02']);
+});
+
+test('removing and re-adding an item starts a new baseline', async () => {
+  const { db, run, sent } = setup();
+  await run();
+  const saved = db.watchlists[1];
+  db.watchlists[1] = [];
+  await run();
+  db.watchlists[1] = saved;
+  db.episodes.jf20.push('S01E03');
+  await run();
+  assert.equal(sent.length, 0);
+});
+
+test('disabled users and switched-off kinds get nothing', async () => {
+  const { db, run, sent, settings } = setup();
+  await run();
+  settings.notifyEpisodes = false;
+  db.episodes.jf20.push('S01E03');
+  await run();
+  assert.equal(sent.length, 0);
+  settings.disabledUsers = [1];
+  db.movies[10].mediaInfo.status = 5;
+  await run();
+  assert.equal(sent.length, 0);
+});
+
+test('formatEpisodes collapses consecutive episodes', () => {
+  assert.equal(formatEpisodes(['S01E01', 'S01E02', 'S01E03', 'S01E05', 'S02E01']), 'S01E01–S01E03, S01E05, S02E01');
+});
+
+test('renderDigest escapes titles and supports Hebrew', () => {
+  const msg = renderDigest({
+    user: { displayName: 'Dana' },
+    items: [{ kind: 'movie', title: '<b>Film</b>', url: 'http://x/movie/1' }],
+    lang: 'he',
+    appTitle: 'Seerr',
+  });
+  assert.match(msg.html, /dir="rtl"/);
+  assert.match(msg.html, /&lt;b&gt;Film/);
+  assert.match(msg.subject, /זמין עכשיו/);
+});

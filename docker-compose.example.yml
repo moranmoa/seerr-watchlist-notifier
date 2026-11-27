@@ -1,0 +1,25 @@
+services:
+  watchlist-notifier:
+    build: .
+    # image: ghcr.io/moranmoa/seerr-watchlist-notifier:latest
+    container_name: seerr-watchlist-notifier
+    restart: unless-stopped
+    ports:
+      - "5056:5056"
+    volumes:
+      - ./data:/data
+    environment:
+      # Required
+      SEERR_URL: http://seerr:5055
+      SEERR_API_KEY: your-seerr-api-key
+      ADMIN_PASSWORD: change-me
+      # Optional: address used for links in emails (default: Seerr's Application URL)
+      # SEERR_PUBLIC_URL: https://seerr.example.com
+      # Optional: Plex users need a Plex token for episode-level checks
+      # PLEX_TOKEN: your-plex-token
+      # Optional: override SMTP instead of using Seerr's email settings
+      # SMTP_HOST: smtp.gmail.com
+      # SMTP_PORT: 587
+      # SMTP_USER: you@gmail.com
+      # SMTP_PASS: app-password
+      # SMTP_FROM: Seerr <you@gmail.com>
