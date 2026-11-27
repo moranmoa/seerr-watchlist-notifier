@@ -29,7 +29,7 @@ The first time an item is seen for a user, it is only recorded. Turning the serv
    docker compose up -d
    ```
 
-3. Open `http://<host>:5056` and **sign in with your Seerr admin account** (local email/password or Jellyfin username/password). The first time, also enter the Seerr address. The service then reads Seerr's API key by itself, and Jellyfin is picked up from Seerr as well.
+3. Open `http://<host>:5056` and **sign in with your Seerr admin account** (local email/password or Jellyfin username/password). The first time, also enter the Seerr address. The service then reads Seerr's API key by itself, and Jellyfin is picked up from Seerr as well; you can also set Jellyfin and Plex (token) in **Settings** for episode tracking.
 4. Open **Settings**, send a test email, then switch **Send email notifications** on.
 
 Only Seerr users with the *Admin* or *Manage Settings* permission can sign in. Plex-only admins who sign in to Seerr through Plex need a local password in Seerr, or can use the `ADMIN_PASSWORD` fallback below.
@@ -50,7 +50,7 @@ Connections are normally set on the settings page. The environment variables bel
 | `SEERR_API_KEY` | on page or here | Seerr API key |
 | `ADMIN_PASSWORD` | no | Fallback sign-in (any username + this password) for when Seerr can't be used |
 | `SEERR_PUBLIC_URL` | no | Address used in email links. Default: Seerr's *Application URL* setting |
-| `JELLYFIN_URL`, `JELLYFIN_API_KEY` | no | Only if Jellyfin must be reached at a different address than Seerr uses. Default: read from Seerr |
+| `JELLYFIN_URL`, `JELLYFIN_API_KEY` | no | Also on the settings page. Default: read from Seerr |
 | `PLEX_TOKEN` | Plex only | Needed for episode-level checks on Plex. Without it, shows on Plex are checked per season |
 | `PLEX_URL` | no | Default: read from Seerr's Plex settings |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Use these instead of Seerr's email settings |

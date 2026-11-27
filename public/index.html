@@ -210,10 +210,26 @@
   <div class="body">
     <section class="card">
       <h2>Seerr</h2>
-      <p class="desc">Where your users and watchlists live. Your Jellyfin server is read from Seerr, so there is nothing else to connect.</p>
+      <p class="desc">Where your users and watchlists live.</p>
       <div class="field"><label for="seerrUrl">Server address<span class="req">Required</span></label><input class="input" id="seerrUrl" placeholder="http://seerr:5055"><span class="hint" id="seerrUrlHint">The address this service uses to reach Seerr.</span></div>
       <div class="field"><label for="seerrApiKey">API key<span class="req">Required</span></label><input class="input" id="seerrApiKey" type="password" autocomplete="off"><span class="hint" id="seerrApiKeyHint">Filled in automatically when you sign in with a Seerr admin account. Otherwise copy it from Seerr: Settings → General → API Key.</span></div>
       <div class="row"><button class="btn small" data-test="seerr">Test connection</button><span class="result" id="res-seerr"></span></div>
+    </section>
+
+    <section class="card">
+      <h2>Jellyfin<span class="opt-tag">For episode tracking</span></h2>
+      <p class="desc">Used to spot each new episode. Leave empty to use the Jellyfin server already set up in Seerr, then click Test to check it was found.</p>
+      <div class="field"><label for="jellyfinUrl">Server address</label><input class="input" id="jellyfinUrl" placeholder="Taken from Seerr"><span class="hint" id="jellyfinUrlHint"></span></div>
+      <div class="field"><label for="jellyfinApiKey">API key</label><input class="input" id="jellyfinApiKey" type="password" autocomplete="off"><span class="hint" id="jellyfinApiKeyHint">Only needed if you enter an address above. In Jellyfin: Dashboard → API Keys.</span></div>
+      <div class="row"><button class="btn small" data-test="jellyfin">Test connection</button><span class="result" id="res-jellyfin"></span></div>
+    </section>
+
+    <section class="card">
+      <h2>Plex<span class="opt-tag">For episode tracking</span></h2>
+      <p class="desc">Plex needs a token for episode tracking. Without one, shows on Plex are only checked per season. The address is taken from Seerr when empty.</p>
+      <div class="field"><label for="plexUrl">Server address</label><input class="input" id="plexUrl" placeholder="Taken from Seerr"><span class="hint" id="plexUrlHint"></span></div>
+      <div class="field"><label for="plexToken">Plex token<span class="req">Required for Plex</span></label><input class="input" id="plexToken" type="password" autocomplete="off"><span class="hint" id="plexTokenHint">How to find it: support.plex.tv → "Finding an authentication token".</span></div>
+      <div class="row"><button class="btn small" data-test="plex">Test connection</button><span class="result" id="res-plex"></span></div>
     </section>
 
     <section class="card">
@@ -249,8 +265,8 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const CONN = ['seerrUrl', 'seerrApiKey'];
-const SECRET = ['seerrApiKey'];
+const CONN = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken'];
+const SECRET = ['seerrApiKey', 'jellyfinApiKey', 'plexToken'];
 const USERS_SHOWN = 6;
 let settings = {}, users = [], showAllUsers = false;
 

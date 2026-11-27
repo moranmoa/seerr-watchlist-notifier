@@ -45,6 +45,15 @@ export class PlexClient {
     this.fetch = fetchImpl;
   }
 
+  async ping() {
+    const res = await this.fetch(`${this.url}/`, {
+      headers: { 'X-Plex-Token': this.token, Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Plex answered ${res.status}${res.status === 401 ? ' (wrong token?)' : ''}`);
+    const mc = (await res.json()).MediaContainer || {};
+    return `${mc.friendlyName || 'Plex'} ${mc.version || ''}`.trim();
+  }
+
   async getEpisodes(ratingKey) {
     const res = await this.fetch(`${this.url}/library/metadata/${encodeURIComponent(ratingKey)}/allLeaves`, {
       headers: { 'X-Plex-Token': this.token, Accept: 'application/json' },

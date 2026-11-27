@@ -31,7 +31,7 @@ function checkUrl(value, label) {
   return url;
 }
 
-const URL_LABELS = { seerrUrl: 'Seerr URL' };
+const URL_LABELS = { seerrUrl: 'Seerr URL', jellyfinUrl: 'Jellyfin URL', plexUrl: 'Plex URL' };
 
 /** Validates the settings the page is allowed to change. */
 function cleanSettings(body) {
@@ -79,13 +79,20 @@ async function testConnection(body, connection) {
     throw new Error(/ 403 | 401 /.test(err.message) ? 'Seerr rejected the API key' : `Could not reach Seerr: ${err.message}`);
   });
 
-  // Report which media server episodes will be read from, since that comes from Seerr.
+  if (body.kind === 'seerr') return `Connected to ${main.applicationTitle || 'Seerr'}`;
+
   const servers = await createMediaServers(conn, seerr);
-  let media = 'no Jellyfin found in Seerr, so shows are checked per season';
-  if (servers.jellyfin) {
-    media = await servers.jellyfin.ping().then((name) => `episodes from ${name}`, (err) => `Jellyfin: ${err.message}`);
+  const fromSeerr = (f) => (conn[f] ? '' : ' (address from Seerr)');
+  if (body.kind === 'jellyfin') {
+    if (!servers.jellyfin) throw new Error('No Jellyfin found: enter its address and API key, or set up Jellyfin in Seerr');
+    return `Connected to ${await servers.jellyfin.ping()}${fromSeerr('jellyfinUrl')} · episode tracking on`;
   }
-  return `Connected to ${main.applicationTitle || 'Seerr'} · ${media}`;
+  if (body.kind === 'plex') {
+    if (!conn.plexToken) throw new Error('Enter the Plex token');
+    if (!servers.plex) throw new Error('No Plex address: enter it, or set up Plex in Seerr');
+    return `Connected to ${await servers.plex.ping()}${fromSeerr('plexUrl')} · episode tracking on`;
+  }
+  throw new Error('Unknown connection');
 }
 
 export function startWebServer({ config, settings, state, getSeerr, connection, status, mailer, runNow, onSettingsChanged }) {
