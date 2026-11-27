@@ -65,12 +65,13 @@ export async function seerrLogin(seerrUrl, username, password, fetchImpl = fetch
     ['local', { email: username, password }],
     ['jellyfin', { username, password }],
   ];
-  let cookie = null;
-  let reachable = false;
-  for (const [method, body] of attempts) {
+  const jar = new Map(); // cookies from every response, in case a proxy adds its own
+  let me = null;
+  let method = '';
+  for (const [m, body] of attempts) {
     let res;
     try {
-      res = await fetchImpl(`${seerrUrl}/api/v1/auth/${method}`, {
+      res = await fetchImpl(`${seerrUrl}/api/v1/auth/${m}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
@@ -78,13 +79,23 @@ export async function seerrLogin(seerrUrl, username, password, fetchImpl = fetch
     } catch (err) {
       throw new Error(`Could not reach Seerr at ${seerrUrl} (${err.cause?.code || err.message})`);
     }
-    reachable = true;
-    if (!res.ok) continue;
     const setCookie = res.headers.getSetCookie?.() || [res.headers.get('set-cookie')].filter(Boolean);
-    cookie = setCookie.map((c) => c.split(';')[0]).join('; ');
-    if (cookie) break;
+    for (const c of setCookie) {
+      const [pair] = c.split(';');
+      const eq = pair.indexOf('=');
+      if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1));
+    }
+    if (!res.ok) continue;
+    // A 200 means Seerr accepted the password. Its answer is the signed-in user,
+    // including permissions, so the session cookie isn't needed to check them.
+    me = await res.json().catch(() => ({}));
+    method = m;
+    break;
   }
-  if (!reachable || !cookie) throw new Error('Wrong username or password');
+  if (!me) throw new Error('Wrong username or password');
+
+  const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+  console.log(`[auth] Seerr accepted the ${method} sign-in; cookies received: ${[...jar.keys()].join(', ') || 'none'}`);
 
   const get = async (p) => {
     const res = await fetchImpl(`${seerrUrl}/api/v1${p}`, { headers: { Cookie: cookie, Accept: 'application/json' } });
@@ -92,7 +103,13 @@ export async function seerrLogin(seerrUrl, username, password, fetchImpl = fetch
     return res.json();
   };
 
-  const me = await get('/auth/me');
+  if (me.permissions == null) {
+    try {
+      me = await get('/auth/me');
+    } catch (err) {
+      throw new Error(`Seerr accepted the password but did not say if this is an admin (${err.message})`);
+    }
+  }
   const perms = Number(me.permissions) || 0;
   if (!(perms & PERMISSION_ADMIN) && !(perms & PERMISSION_MANAGE_SETTINGS)) {
     throw new Error('This Seerr account is not an admin');
@@ -100,8 +117,9 @@ export async function seerrLogin(seerrUrl, username, password, fetchImpl = fetch
   let apiKey = '';
   try {
     apiKey = (await get('/settings/main')).apiKey || '';
-  } catch {
+  } catch (err) {
     // Not fatal: the key can still be entered on the settings page.
+    console.warn(`[auth] Could not read the Seerr API key with this sign-in: ${err.message}`);
   }
   return { user: { id: me.id, name: me.displayName || me.username || me.email || username }, apiKey };
 }
