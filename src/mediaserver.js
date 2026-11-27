@@ -15,6 +15,15 @@ export class JellyfinClient {
     this.fetch = fetchImpl;
   }
 
+  async ping() {
+    const res = await this.fetch(`${this.url}/System/Info`, {
+      headers: { 'X-Emby-Token': this.apiKey, Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Jellyfin answered ${res.status}${res.status === 401 ? ' (wrong API key?)' : ''}`);
+    const info = await res.json();
+    return `${info.ServerName || 'Jellyfin'} ${info.Version || ''}`.trim();
+  }
+
   /** Returns the episode keys that actually exist on disk for a series. */
   async getEpisodes(seriesId) {
     const res = await this.fetch(
@@ -34,6 +43,15 @@ export class PlexClient {
     this.url = url;
     this.token = token;
     this.fetch = fetchImpl;
+  }
+
+  async ping() {
+    const res = await this.fetch(`${this.url}/`, {
+      headers: { 'X-Plex-Token': this.token, Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Plex answered ${res.status}${res.status === 401 ? ' (wrong token?)' : ''}`);
+    const mc = (await res.json()).MediaContainer || {};
+    return `${mc.friendlyName || 'Plex'} ${mc.version || ''}`.trim();
   }
 
   async getEpisodes(ratingKey) {

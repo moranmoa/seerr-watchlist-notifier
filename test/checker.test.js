@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { runCheck } from '../src/checker.js';
 import { formatEpisodes, renderDigest } from '../src/mailer.js';
 import { defaultSettings } from '../src/config.js';
+import { applyNewUsers } from '../src/users.js';
 
 function setup() {
   const db = {
@@ -109,6 +110,19 @@ test('disabled users and switched-off kinds get nothing', async () => {
   db.movies[10].mediaInfo.status = 5;
   await run();
   assert.equal(sent.length, 0);
+});
+
+test('new users follow the auto-add setting', () => {
+  const store = { data: { autoAddNewUsers: true, disabledUsers: [], knownUsers: null } };
+  store.update = (p) => Object.assign(store.data, p);
+  applyNewUsers(store, [{ id: 1 }, { id: 2 }]);
+  assert.deepEqual(store.data.knownUsers, [1, 2], 'first look records everyone');
+  applyNewUsers(store, [{ id: 1 }, { id: 2 }, { id: 3 }]);
+  assert.deepEqual(store.data.disabledUsers, [], 'auto-add on: new user gets emails');
+  store.data.autoAddNewUsers = false;
+  applyNewUsers(store, [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
+  assert.deepEqual(store.data.disabledUsers, [4], 'auto-add off: new user starts switched off');
+  assert.deepEqual(store.data.knownUsers, [1, 2, 3, 4]);
 });
 
 test('formatEpisodes collapses consecutive episodes', () => {

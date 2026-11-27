@@ -5,73 +5,245 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Watchlist Notifier</title>
 <style>
-  :root { --bg:#111827; --card:#1f2937; --line:#374151; --text:#e5e7eb; --muted:#9ca3af; --accent:#6366f1; --ok:#22c55e; --bad:#ef4444; }
+  :root {
+    --bg:#0f1420; --card:#171e2e; --card2:#1d2638; --line:#2a3550; --text:#e6e9f2; --muted:#8e98b3;
+    --accent:#7c6cf6; --accent2:#a78bfa; --ok:#34d399; --warn:#fbbf24; --bad:#f87171; --radius:14px;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
-  h1 { font-size:22px; margin:0 0 4px; }
-  h2 { font-size:16px; margin:0 0 12px; }
-  p.sub { color:var(--muted); margin:0 0 24px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-  label.row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
-  label.row:last-child { border-bottom:0; }
-  .hint { color:var(--muted); font-size:13px; }
-  input[type=number], input[type=email], select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
-  input[type=number] { width:90px; }
-  input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
-  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
-  button:disabled { opacity:.6; cursor:default; }
-  .inline { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .stat { display:grid; grid-template-columns:max-content 1fr; gap:4px 16px; }
-  .stat dt { color:var(--muted); }
-  .stat dd { margin:0; }
-  .err { color:var(--bad); }
-  .ok { color:var(--ok); }
-  ul.hist { list-style:none; margin:0; padding:0; max-height:320px; overflow:auto; }
-  ul.hist li { padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
-  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--card); border:1px solid var(--line); padding:8px 14px; border-radius:6px; display:none; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:radial-gradient(1200px 500px at 10% -10%, #261f4d 0%, transparent 60%), var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; min-height:100vh; }
+  button, input, select { font:inherit; }
+  .wrap { max-width:1180px; margin:0 auto; padding:20px 16px 48px; }
+
+  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:22px; }
+  .logo { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; font-size:22px; background:linear-gradient(135deg,var(--accent),#ec4899); box-shadow:0 6px 20px #7c6cf655; }
+  header h1 { font-size:20px; margin:0; }
+  header p { margin:0; color:var(--muted); font-size:13px; }
+  .spacer { flex:1; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; font-size:13px; font-weight:600; background:var(--card2); border:1px solid var(--line); }
+  .pill::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--muted); }
+  .pill.on::before { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  .pill.busy::before { background:var(--warn); }
+
+  .btn { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--card2); color:var(--text); border-radius:10px; padding:8px 14px; cursor:pointer; }
+  .btn:hover { border-color:var(--accent); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.primary:hover { background:#6b5ae8; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .btn.small { padding:5px 10px; font-size:13px; }
+  .link { background:none; border:0; color:var(--accent2); cursor:pointer; padding:6px 0; }
+
+  .grid { display:grid; grid-template-columns:1fr; gap:18px; }
+  @media (min-width:900px) { .grid { grid-template-columns:1fr 1fr; align-items:start; } }
+  .col { display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:18px; }
+  .card h2 { font-size:15px; margin:0 0 4px; display:flex; align-items:center; gap:8px; }
+  .card .desc { color:var(--muted); font-size:13px; margin:0 0 14px; }
+
+  .banner { display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:linear-gradient(135deg,#2a2160,#1d2638); border:1px solid #4c3fb0; border-radius:var(--radius); padding:16px 18px; margin-bottom:18px; }
+  .banner b { display:block; }
+  .banner span { color:var(--muted); font-size:13px; }
+
+  .hero { display:flex; align-items:center; gap:14px; padding:14px; border-radius:12px; background:var(--card2); border:1px solid var(--line); margin-bottom:12px; }
+  .hero .icon { font-size:26px; }
+  .hero b { display:block; font-size:16px; }
+  .hero span { color:var(--muted); font-size:13px; }
+
+  .opt { display:flex; align-items:center; gap:12px; padding:10px 2px; border-top:1px solid var(--line); }
+  .opt:first-of-type { border-top:0; }
+  .opt .icon { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--card2); flex:none; }
+  .opt .txt { flex:1; min-width:0; }
+  .opt .txt b { display:block; font-weight:600; font-size:14px; }
+  .opt .txt span { color:var(--muted); font-size:12.5px; }
+
+  /* Switch */
+  .sw { position:relative; width:44px; height:24px; flex:none; }
+  .sw input { opacity:0; width:100%; height:100%; margin:0; position:absolute; cursor:pointer; z-index:1; }
+  .sw i { position:absolute; inset:0; border-radius:99px; background:#3a4561; transition:.2s; }
+  .sw i::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.2s; }
+  .sw input:checked + i { background:var(--accent); }
+  .sw input:checked + i::after { transform:translateX(20px); }
+  .sw input:disabled { cursor:default; }
+  .sw input:disabled + i { opacity:.4; }
+  .sw input:focus-visible + i { outline:2px solid var(--accent2); outline-offset:2px; }
+
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tile { background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .tile small { color:var(--muted); font-size:12px; display:block; }
+  .tile b { font-size:14px; }
+  @media (max-width:520px) { .tiles { grid-template-columns:1fr; } }
+  .msg { margin-top:12px; font-size:13px; padding:10px 12px; border-radius:10px; }
+  .msg.err { background:#3b1d24; color:#fecaca; }
+  .msg.warn { background:#3a3016; color:#fde68a; }
+
+  .user { display:flex; align-items:center; gap:12px; padding:9px 2px; border-top:1px solid var(--line); }
+  .user:first-child { border-top:0; }
+  .avatar { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:14px; flex:none; color:#fff; }
+  .user .txt { flex:1; min-width:0; }
+  .user .txt b { display:block; font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user .txt span { color:var(--muted); font-size:12.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .autoadd { background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:10px; }
+  .search { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:6px; }
+
+  ul.hist { list-style:none; margin:0; padding:0; max-height:340px; overflow:auto; }
+  ul.hist li { padding:9px 0; border-top:1px solid var(--line); font-size:13.5px; }
+  ul.hist li:first-child { border-top:0; }
+  ul.hist small { color:var(--muted); display:block; }
+  .empty { color:var(--muted); font-size:13.5px; padding:8px 0; }
+
+  /* Settings drawer */
+  .scrim { position:fixed; inset:0; background:#0009; opacity:0; pointer-events:none; transition:.2s; z-index:10; }
+  .drawer { position:fixed; top:0; right:0; height:100%; width:min(520px,100%); background:var(--bg); border-left:1px solid var(--line); transform:translateX(100%); transition:.25s; z-index:11; display:flex; flex-direction:column; }
+  body.open .scrim { opacity:1; pointer-events:auto; }
+  body.open .drawer { transform:none; }
+  .drawer header { margin:0; padding:16px 18px; border-bottom:1px solid var(--line); }
+  .drawer .body { overflow:auto; padding:18px; display:grid; gap:16px; }
+  .field { display:grid; gap:5px; margin-bottom:12px; }
+  .field:last-child { margin-bottom:0; }
+  .field label { font-size:13px; font-weight:600; }
+  .field .hint { color:var(--muted); font-size:12px; }
+  .req { color:var(--bad); font-size:11px; font-weight:700; margin-left:6px; text-transform:uppercase; letter-spacing:.04em; }
+  .opt-tag { color:var(--muted); font-size:11px; margin-left:6px; text-transform:uppercase; letter-spacing:.04em; }
+  .input { width:100%; background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 12px; }
+  .input:focus { outline:none; border-color:var(--accent); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row .input { flex:1; min-width:160px; }
+  .result { font-size:13px; }
+  .result.ok { color:var(--ok); }
+  .result.err { color:var(--bad); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .drawer footer { padding:14px 18px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; }
+
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--card2); border:1px solid var(--line); padding:10px 16px; border-radius:10px; display:none; z-index:20; box-shadow:0 10px 30px #0008; }
+  #toast.err { border-color:var(--bad); }
 </style>
 </head>
 <body>
-<main>
-  <h1>Watchlist Notifier</h1>
-  <p class="sub">Emails Seerr users when movies and episodes from their watchlist become available.</p>
+<div class="wrap">
+  <header>
+    <div class="logo">🔔</div>
+    <div><h1>Watchlist Notifier</h1><p>Emails your Seerr users when their watchlist titles are ready</p></div>
+    <div class="spacer"></div>
+    <span class="pill" id="pill">Off</span>
+    <button class="btn" id="run">↻ Check now</button>
+    <button class="btn" id="openSettings">⚙ Settings</button>
+  </header>
 
-  <section>
-    <h2>Settings</h2>
-    <label class="row"><span><b>Enable notifications</b><br><span class="hint">When off, nothing is checked and no email is sent.</span></span><input type="checkbox" id="enabled"></label>
-    <label class="row"><span>Movies become available</span><input type="checkbox" id="notifyMovies"></label>
-    <label class="row"><span>New episodes of shows</span><input type="checkbox" id="notifyEpisodes"></label>
-    <label class="row"><span>Check every (minutes)</span><input type="number" id="intervalMinutes" min="5" max="1440"></label>
-    <label class="row"><span>Email language</span><select id="language"><option value="en">English</option><option value="he">עברית</option></select></label>
-  </section>
+  <div class="banner" id="setupBanner" hidden>
+    <div style="font-size:26px">👋</div>
+    <div style="flex:1"><b>Let's connect to Seerr first</b><span>Add your Seerr address and API key in Settings. It takes a minute.</span></div>
+    <button class="btn primary" id="bannerSetup">Open settings</button>
+  </div>
 
-  <section>
-    <h2>Status</h2>
-    <dl class="stat" id="status"></dl>
-    <div class="inline" style="margin-top:12px"><button id="run">Run check now</button></div>
-  </section>
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <h2>Notifications</h2>
+        <p class="desc">Choose what your users hear about.</p>
+        <div class="hero">
+          <div class="icon">📬</div>
+          <div style="flex:1"><b>Send email notifications</b><span id="heroText">Off. Nothing is checked or sent.</span></div>
+          <label class="sw"><input type="checkbox" id="enabled" aria-label="Send email notifications"><i></i></label>
+        </div>
+        <div class="opt">
+          <div class="icon">🎬</div>
+          <div class="txt"><b>Movies</b><span>When a watchlisted movie becomes available</span></div>
+          <label class="sw"><input type="checkbox" id="notifyMovies" aria-label="Movies"><i></i></label>
+        </div>
+        <div class="opt">
+          <div class="icon">📺</div>
+          <div class="txt"><b>New episodes</b><span>When new episodes of a watchlisted show arrive</span></div>
+          <label class="sw"><input type="checkbox" id="notifyEpisodes" aria-label="New episodes"><i></i></label>
+        </div>
+      </section>
 
-  <section>
-    <h2>Users</h2>
-    <p class="hint" style="margin-top:0">Untick a user to stop their emails. Users without an email address in Seerr are skipped.</p>
-    <div id="users" class="hint">Loading…</div>
-  </section>
+      <section class="card">
+        <h2>Status</h2>
+        <p class="desc" id="lastResult">No check has run yet.</p>
+        <div class="tiles">
+          <div class="tile"><small>Last check</small><b id="lastRun">—</b></div>
+          <div class="tile"><small>Next check</small><b id="nextRun">—</b></div>
+          <div class="tile"><small>Emails last check</small><b id="lastEmails">—</b></div>
+        </div>
+        <div id="statusMsgs"></div>
+      </section>
 
-  <section>
-    <h2>Test email</h2>
-    <div class="inline"><input type="email" id="testTo" placeholder="you@example.com"><button id="test">Send test</button></div>
-  </section>
+      <section class="card">
+        <h2>Recent emails</h2>
+        <p class="desc">The last emails sent to your users.</p>
+        <ul class="hist" id="history"></ul>
+      </section>
+    </div>
 
-  <section>
-    <h2>Recent emails</h2>
-    <ul class="hist" id="history"></ul>
-  </section>
-</main>
+    <div class="col">
+      <section class="card">
+        <h2>Users</h2>
+        <p class="desc">Who gets emails. Users without an email address in Seerr are skipped.</p>
+        <div class="autoadd opt">
+          <div class="icon">✨</div>
+          <div class="txt"><b>Add new Seerr users automatically</b><span>When off, users who join Seerr later start with emails off</span></div>
+          <label class="sw"><input type="checkbox" id="autoAddNewUsers" aria-label="Add new Seerr users automatically"><i></i></label>
+        </div>
+        <input class="search" id="userSearch" placeholder="Search users…" hidden>
+        <div id="users"><div class="empty">Loading…</div></div>
+        <button class="link" id="moreUsers" hidden></button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" aria-label="Settings">
+  <header><div style="font-size:20px">⚙</div><div><h1 style="font-size:17px">Settings</h1><p>Connections and one-time setup</p></div><div class="spacer"></div><button class="btn small" id="closeSettings">✕</button></header>
+  <div class="body">
+    <section class="card">
+      <h2>Seerr</h2>
+      <p class="desc">Where your users and watchlists live.</p>
+      <div class="field"><label for="seerrUrl">Server address<span class="req">Required</span></label><input class="input" id="seerrUrl" placeholder="http://seerr:5055"><span class="hint" id="seerrUrlHint">The address this service uses to reach Seerr.</span></div>
+      <div class="field"><label for="seerrApiKey">API key<span class="req">Required</span></label><input class="input" id="seerrApiKey" type="password" autocomplete="off"><span class="hint" id="seerrApiKeyHint">In Seerr: Settings → General → API Key.</span></div>
+      <div class="row"><button class="btn small" data-test="seerr">Test connection</button><span class="result" id="res-seerr"></span></div>
+    </section>
+
+    <section class="card">
+      <h2>Jellyfin<span class="opt-tag">Optional</span></h2>
+      <p class="desc">Used to spot new episodes. Leave empty to use the Jellyfin server already set up in Seerr.</p>
+      <div class="field"><label for="jellyfinUrl">Server address</label><input class="input" id="jellyfinUrl" placeholder="http://jellyfin:8096"><span class="hint" id="jellyfinUrlHint"></span></div>
+      <div class="field"><label for="jellyfinApiKey">API key</label><input class="input" id="jellyfinApiKey" type="password" autocomplete="off"><span class="hint" id="jellyfinApiKeyHint">In Jellyfin: Dashboard → API Keys.</span></div>
+      <div class="row"><button class="btn small" data-test="jellyfin">Test connection</button><span class="result" id="res-jellyfin"></span></div>
+    </section>
+
+    <section class="card">
+      <h2>Plex<span class="opt-tag">Only if you use Plex</span></h2>
+      <p class="desc">Without a token, shows on Plex are checked per season instead of per episode. The address is taken from Seerr when empty.</p>
+      <div class="field"><label for="plexUrl">Server address</label><input class="input" id="plexUrl" placeholder="http://plex:32400"><span class="hint" id="plexUrlHint"></span></div>
+      <div class="field"><label for="plexToken">Plex token<span class="req" id="plexReq" hidden>Required for Plex</span></label><input class="input" id="plexToken" type="password" autocomplete="off"><span class="hint" id="plexTokenHint">How to find it: support.plex.tv → "Finding an authentication token".</span></div>
+      <div class="row"><button class="btn small" data-test="plex">Test connection</button><span class="result" id="res-plex"></span></div>
+    </section>
+
+    <section class="card">
+      <h2>General</h2>
+      <div class="two">
+        <div class="field"><label for="intervalMinutes">Check every (minutes)</label><input class="input" id="intervalMinutes" type="number" min="5" max="1440"></div>
+        <div class="field"><label for="language">Email language</label><select class="input" id="language"><option value="en">English</option><option value="he">עברית</option></select></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Test email</h2>
+      <p class="desc">Uses the email (SMTP) settings from Seerr. Save your connection first.</p>
+      <div class="row"><input class="input" type="email" id="testTo" placeholder="you@example.com"><button class="btn small" id="test">Send test</button></div>
+    </section>
+  </div>
+  <footer><button class="btn" id="cancelSettings">Cancel</button><button class="btn primary" id="saveSettings">Save</button></footer>
+</aside>
 <div id="toast"></div>
+
 <script>
 const $ = (id) => document.getElementById(id);
-let settings = {};
+const CONN = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken'];
+const SECRET = ['seerrApiKey', 'jellyfinApiKey', 'plexToken'];
+const USERS_SHOWN = 6;
+let settings = {}, users = [], showAllUsers = false;
 
 function toast(msg, bad) {
   const t = $('toast');
@@ -79,7 +251,7 @@ function toast(msg, bad) {
   t.className = bad ? 'err' : '';
   t.style.display = 'block';
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => (t.style.display = 'none'), 3000);
+  toast.t = setTimeout(() => (t.style.display = 'none'), 3200);
 }
 
 async function api(path, body) {
@@ -89,70 +261,161 @@ async function api(path, body) {
   return data;
 }
 
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function ago(iso) {
+  if (!iso) return '—';
+  const m = Math.round((new Date(iso) - Date.now()) / 60000);
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (Math.abs(m) < 60) return rtf.format(m, 'minute');
+  if (Math.abs(m) < 1440) return rtf.format(Math.round(m / 60), 'hour');
+  return new Date(iso).toLocaleDateString();
+}
+const COLORS = ['#7c6cf6', '#ec4899', '#14b8a6', '#f59e0b', '#3b82f6', '#ef4444', '#22c55e', '#a855f7'];
 
-function renderStatus({ status, history }) {
-  const s = status.lastSummary;
-  $('status').innerHTML = `
-    <dt>State</dt><dd>${status.running ? 'Checking…' : settings.enabled ? '<span class="ok">On</span>' : 'Off'}</dd>
-    <dt>Last check</dt><dd>${fmt(status.lastRun)}</dd>
-    <dt>Next check</dt><dd>${fmt(status.nextRun)}</dd>
-    ${s ? `<dt>Last result</dt><dd>${s.users} users, ${s.items} watchlist items, ${s.emails} emails sent</dd>` : ''}
-    ${status.lastError ? `<dt>Error</dt><dd class="err">${esc(status.lastError)}</dd>` : ''}
-    ${s && s.errors.length ? `<dt>Warnings</dt><dd class="err">${s.errors.map(esc).join('<br>')}</dd>` : ''}`;
-  $('run').disabled = status.running;
-  $('history').innerHTML = history.length
-    ? history.map((h) => `<li><span class="hint">${fmt(h.at)}</span> · <b>${esc(h.user)}</b>: ${h.items.map(esc).join(', ')}</li>`).join('')
-    : '<li class="hint">No emails sent yet.</li>';
+function renderMain(data) {
+  settings = data.settings;
+  const st = data.status;
+  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers']) $(k).checked = settings[k];
+  $('notifyMovies').disabled = $('notifyEpisodes').disabled = !settings.enabled;
+  $('setupBanner').hidden = settings.configured;
+
+  const pill = $('pill');
+  pill.className = 'pill' + (st.running ? ' busy' : settings.enabled ? ' on' : '');
+  pill.textContent = st.running ? 'Checking…' : settings.enabled ? 'On' : 'Off';
+  $('heroText').textContent = settings.enabled
+    ? `On. Checking every ${settings.intervalMinutes} minutes.`
+    : 'Off. Nothing is checked or sent.';
+  $('run').disabled = st.running || !settings.configured;
+
+  const s = st.lastSummary;
+  $('lastRun').textContent = ago(st.lastRun);
+  $('nextRun').textContent = settings.enabled ? ago(st.nextRun) : 'Off';
+  $('lastEmails').textContent = s ? s.emails : '—';
+  $('lastResult').textContent = s ? `Last check looked at ${s.users} users and ${s.items} watchlist items in ${s.seconds}s.` : 'No check has run yet.';
+  $('statusMsgs').innerHTML =
+    (st.lastError ? `<div class="msg err">${esc(st.lastError)}</div>` : '') +
+    (s && s.errors.length ? `<div class="msg warn">${s.errors.map(esc).join('<br>')}</div>` : '');
+
+  $('history').innerHTML = data.history.length
+    ? data.history.map((h) => `<li><b>${esc(h.user)}</b> · ${h.items.map(esc).join(', ')}<small>${new Date(h.at).toLocaleString()}</small></li>`).join('')
+    : '<li class="empty">No emails sent yet. They show up here once something on a watchlist becomes available.</li>';
 }
 
 async function refresh() {
-  const data = await api('/api/status');
-  settings = data.settings;
-  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes']) $(k).checked = settings[k];
-  if (document.activeElement !== $('intervalMinutes')) $('intervalMinutes').value = settings.intervalMinutes;
-  $('language').value = settings.language;
-  renderStatus(data);
+  renderMain(await api('/api/status'));
 }
 
-async function save(patch) {
+async function save(patch, quiet) {
   try {
     settings = await api('/api/settings', patch);
-    toast('Saved');
+    if (!quiet) toast('Saved');
+    await refresh();
+    return true;
+  } catch (e) {
+    toast(e.message, true);
     refresh();
-  } catch (e) { toast(e.message, true); refresh(); }
+    return false;
+  }
 }
 
-for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes']) $(k).onchange = (e) => save({ [k]: e.target.checked });
-$('intervalMinutes').onchange = (e) => save({ intervalMinutes: e.target.value });
-$('language').onchange = (e) => save({ language: e.target.value });
+for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers']) $(k).onchange = (e) => save({ [k]: e.target.checked });
 
 $('run').onclick = async () => {
-  try { await api('/api/run', {}); toast('Check started'); setTimeout(refresh, 500); } catch (e) { toast(e.message, true); }
+  try { await api('/api/run', {}); toast('Check started'); setTimeout(refresh, 600); } catch (e) { toast(e.message, true); }
 };
+
+// Users
+function renderUsers() {
+  const q = $('userSearch').value.trim().toLowerCase();
+  const list = users.filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
+  const shown = showAllUsers || q ? list : list.slice(0, USERS_SHOWN);
+  $('userSearch').hidden = users.length <= USERS_SHOWN;
+  $('users').innerHTML = shown.length
+    ? shown.map((u) => `<div class="user">
+        <div class="avatar" style="background:${COLORS[u.id % COLORS.length]}">${esc((u.name || '?').trim()[0].toUpperCase())}</div>
+        <div class="txt"><b>${esc(u.name)}</b><span>${u.email ? esc(u.email) : 'No email address in Seerr'}</span></div>
+        <label class="sw"><input type="checkbox" data-id="${u.id}" ${u.enabled && u.email ? 'checked' : ''} ${u.email ? '' : 'disabled'} aria-label="Emails for ${esc(u.name)}"><i></i></label>
+      </div>`).join('')
+    : `<div class="empty">${users.length ? 'No users match.' : settings.configured ? 'No users found in Seerr.' : 'Connect to Seerr to see your users.'}</div>`;
+  const more = $('moreUsers');
+  more.hidden = !!q || list.length <= USERS_SHOWN;
+  more.textContent = showAllUsers ? 'Show less' : `Show more (${list.length - USERS_SHOWN} more)`;
+  $('users').querySelectorAll('input').forEach((cb) => (cb.onchange = () => {
+    const u = users.find((x) => x.id === Number(cb.dataset.id));
+    u.enabled = cb.checked;
+    save({ disabledUsers: users.filter((x) => !x.enabled).map((x) => x.id) });
+  }));
+}
+$('moreUsers').onclick = () => { showAllUsers = !showAllUsers; renderUsers(); };
+$('userSearch').oninput = renderUsers;
+
+async function loadUsers() {
+  try { users = await api('/api/users'); renderUsers(); }
+  catch (e) { $('users').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+// Settings drawer
+function fillSettings() {
+  const c = settings.connection;
+  for (const f of CONN) {
+    const info = c[f];
+    const input = $(f);
+    input.value = SECRET.includes(f) ? '' : info.value;
+    if (SECRET.includes(f)) {
+      input.placeholder = info.set ? '•••••••• saved (leave empty to keep)' : info.fromEnv ? '•••••••• set by environment variable' : '';
+    } else if (info.envValue) {
+      input.placeholder = info.envValue;
+      const hint = $(f + 'Hint');
+      if (hint && !info.value) hint.textContent = 'Using the environment variable value shown. Type here to override it.';
+    }
+  }
+  $('plexReq').hidden = !(c.plexUrl.value || c.plexUrl.envValue);
+  $('intervalMinutes').value = settings.intervalMinutes;
+  $('language').value = settings.language;
+  document.querySelectorAll('.result').forEach((r) => (r.textContent = ''));
+}
+function openSettings() { fillSettings(); document.body.classList.add('open'); }
+function closeSettings() { document.body.classList.remove('open'); }
+$('openSettings').onclick = openSettings;
+$('bannerSetup').onclick = openSettings;
+$('closeSettings').onclick = closeSettings;
+$('cancelSettings').onclick = closeSettings;
+$('scrim').onclick = closeSettings;
+document.addEventListener('keydown', (e) => e.key === 'Escape' && closeSettings());
+$('plexUrl').oninput = () => ($('plexReq').hidden = !$('plexUrl').value && !settings.connection.plexUrl.envValue);
+
+function formValues() {
+  const v = {};
+  for (const f of CONN) v[f] = $(f).value.trim();
+  return v;
+}
+
+$('saveSettings').onclick = async () => {
+  const v = formValues();
+  const hasKey = v.seerrApiKey || settings.connection.seerrApiKey.set || settings.connection.seerrApiKey.fromEnv;
+  if (!hasKey) { toast('The Seerr API key is required', true); $('seerrApiKey').focus(); return; }
+  const btn = $('saveSettings');
+  btn.disabled = true;
+  const ok = await save({ ...v, intervalMinutes: $('intervalMinutes').value, language: $('language').value });
+  btn.disabled = false;
+  if (ok) { closeSettings(); loadUsers(); }
+};
+
+document.querySelectorAll('[data-test]').forEach((b) => (b.onclick = async () => {
+  const kind = b.dataset.test, out = $('res-' + kind);
+  out.className = 'result'; out.textContent = 'Testing…'; b.disabled = true;
+  try { out.textContent = '✓ ' + (await api('/api/test-connection', { kind, ...formValues() })).message; out.className = 'result ok'; }
+  catch (e) { out.textContent = '✕ ' + e.message; out.className = 'result err'; }
+  b.disabled = false;
+}));
+
 $('test').onclick = async () => {
   $('test').disabled = true;
   try { await api('/api/test-email', { to: $('testTo').value }); toast('Test email sent'); } catch (e) { toast(e.message, true); }
   $('test').disabled = false;
 };
 
-async function loadUsers() {
-  try {
-    const users = await api('/api/users');
-    $('users').className = '';
-    $('users').innerHTML = users.map((u) => `
-      <label class="row"><span>${esc(u.name)} <span class="hint">${u.email ? esc(u.email) : 'no email'}</span></span>
-      <input type="checkbox" data-id="${u.id}" ${u.enabled ? 'checked' : ''} ${u.email ? '' : 'disabled'}></label>`).join('');
-    $('users').querySelectorAll('input').forEach((cb) => (cb.onchange = () => {
-      const off = [...$('users').querySelectorAll('input:not(:checked)')].map((x) => Number(x.dataset.id));
-      save({ disabledUsers: off });
-    }));
-  } catch (e) { $('users').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-}
-
-refresh().catch((e) => toast(e.message, true));
-loadUsers();
+refresh().then(() => { loadUsers(); if (!settings.configured) openSettings(); }).catch((e) => toast(e.message, true));
 setInterval(() => refresh().catch(() => {}), 10000);
 </script>
 </body>

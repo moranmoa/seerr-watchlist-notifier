@@ -22,15 +22,17 @@ The first time an item is seen for a user, it is only recorded. Turning the serv
 
 ## Setup
 
-1. In Seerr, copy the API key from **Settings → General**.
-2. Make sure email is set up in Seerr (**Settings → Notifications → Email**) and that users have an email address. The service reuses those SMTP settings. You can also give it its own SMTP settings instead (see below).
-3. Copy `docker-compose.example.yml` to `docker-compose.yml`, fill in the values and run:
+1. Make sure email is set up in Seerr (**Settings → Notifications → Email**) and that users have an email address. The service reuses those SMTP settings. You can also give it its own SMTP settings instead (see below).
+2. Copy `docker-compose.example.yml` to `docker-compose.yml`, set `ADMIN_PASSWORD` and run:
 
    ```sh
    docker compose up -d
    ```
 
-4. Open `http://<host>:5056`, sign in with any username and the `ADMIN_PASSWORD`, send a test email and switch **Enable notifications** on.
+3. Open `http://<host>:5056` and sign in with any username and the `ADMIN_PASSWORD`. The **Settings** panel opens. Enter the Seerr address and API key (from Seerr's **Settings → General**). Jellyfin is picked up from Seerr automatically. For Plex, add a Plex token. Use **Test connection** to check each one, then save.
+4. Send a test email from **Settings**, then switch **Send email notifications** on.
+
+On the main page you choose movies and/or episodes, see the status and recent emails, and switch users on or off. **Add new Seerr users automatically** decides whether people who join Seerr later get emails right away or start switched off.
 
 ## Updates
 
@@ -38,10 +40,12 @@ Every push to `main` is tested and published as `ghcr.io/moranmoa/seerr-watchlis
 
 ## Configuration
 
+Connections are normally set on the settings page. The environment variables below are optional defaults; a value saved on the page wins.
+
 | Variable | Required | Description |
 |---|---|---|
-| `SEERR_URL` | yes | Address the service uses to reach Seerr, e.g. `http://seerr:5055` |
-| `SEERR_API_KEY` | yes | Seerr API key |
+| `SEERR_URL` | on page or here | Address the service uses to reach Seerr, e.g. `http://seerr:5055` |
+| `SEERR_API_KEY` | on page or here | Seerr API key |
 | `ADMIN_PASSWORD` | recommended | Password for the settings page. Without it the page is open |
 | `SEERR_PUBLIC_URL` | no | Address used in email links. Default: Seerr's *Application URL* setting |
 | `JELLYFIN_URL`, `JELLYFIN_API_KEY` | no | Default: read from Seerr's Jellyfin settings |

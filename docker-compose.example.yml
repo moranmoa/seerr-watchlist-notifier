@@ -11,11 +11,12 @@ services:
       # Lets Watchtower update this container when a new image is published
       - com.centurylinklabs.watchtower.enable=true
     environment:
-      # Required
-      SEERR_URL: http://seerr:5055
-      SEERR_API_KEY: your-seerr-api-key
       ADMIN_PASSWORD: change-me
       TZ: Asia/Jerusalem
+      # Seerr, Jellyfin and Plex connections are set on the settings page.
+      # These are optional defaults (a value saved on the page wins):
+      # SEERR_URL: http://seerr:5055
+      # SEERR_API_KEY: your-seerr-api-key
       # Optional: address used for links in emails (default: Seerr's Application URL)
       # SEERR_PUBLIC_URL: https://seerr.example.com
       # Optional: Plex users need a Plex token for episode-level checks

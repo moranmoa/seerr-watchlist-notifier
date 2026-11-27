@@ -1,25 +1,27 @@
 import path from 'node:path';
-import { config, defaultSettings } from './config.js';
+import { config, defaultSettings, resolveConnection } from './config.js';
 import { JsonStore } from './store.js';
 import { SeerrClient } from './seerr.js';
 import { createMediaServers } from './mediaserver.js';
 import { Mailer, createTransport } from './mailer.js';
 import { runCheck } from './checker.js';
+import { applyNewUsers } from './users.js';
 import { startWebServer } from './web.js';
-
-if (!config.seerrApiKey) {
-  console.error('SEERR_API_KEY is required (Seerr → Settings → General → API Key).');
-  process.exit(1);
-}
 
 const settings = new JsonStore(path.join(config.dataDir, 'settings.json'), defaultSettings);
 const state = new JsonStore(path.join(config.dataDir, 'state.json'), { users: {}, history: [] });
-const seerr = new SeerrClient({ url: config.seerrUrl, apiKey: config.seerrApiKey });
+
+const connection = () => resolveConnection(settings.data);
+/** A fresh client each time, so connection changes on the settings page apply at once. */
+const getSeerr = () => {
+  const c = connection();
+  return new SeerrClient({ url: c.seerrUrl, apiKey: c.seerrApiKey });
+};
 
 let mainSettings = null;
 async function getMainSettings() {
   try {
-    mainSettings = await seerr.getMainSettings();
+    mainSettings = await getSeerr().getMainSettings();
   } catch (err) {
     console.warn('[seerr] Could not read main settings:', err.message);
   }
@@ -27,7 +29,7 @@ async function getMainSettings() {
 }
 
 const mailer = new Mailer({
-  getTransport: () => createTransport(config, seerr),
+  getTransport: () => createTransport(config, getSeerr()),
   getLanguage: () => settings.data.language,
   getAppTitle: async () => (mainSettings || (await getMainSettings())).applicationTitle || 'Seerr',
 });
@@ -37,12 +39,17 @@ let timer = null;
 
 async function runNow() {
   if (status.running) return { alreadyRunning: true };
+  if (!connection().seerrApiKey) {
+    status.lastError = 'Seerr is not connected yet. Open Settings and add the Seerr API key.';
+    return status;
+  }
   status.running = true;
   const started = Date.now();
   try {
+    const seerr = getSeerr();
     const main = await getMainSettings();
-    const base = config.seerrPublicUrl || (main.applicationUrl || '').replace(/\/+$/, '') || config.seerrUrl;
-    const mediaServers = await createMediaServers(config, seerr);
+    const base = config.seerrPublicUrl || (main.applicationUrl || '').replace(/\/+$/, '') || connection().seerrUrl;
+    const mediaServers = await createMediaServers(connection(), seerr);
     const summary = await runCheck({
       seerr,
       mediaServers,
@@ -50,6 +57,7 @@ async function runNow() {
       state,
       mailer,
       links: { item: (type, id) => `${base}/${type}/${id}` },
+      onUsers: (users) => applyNewUsers(settings, users),
     });
     state.save();
     status.lastSummary = { ...summary, seconds: Math.round((Date.now() - started) / 1000) };
@@ -83,16 +91,19 @@ startWebServer({
   config,
   settings,
   state,
-  seerr,
+  getSeerr,
+  connection,
   status,
   mailer,
   runNow,
   onSettingsChanged: (before) => {
+    mainSettings = null; // the Seerr connection may have changed
     // A run right after enabling records the baseline immediately.
     if (settings.data.enabled && !before.enabled) runNow();
     schedule();
   },
 });
 
-console.log(`[notifier] Seerr at ${config.seerrUrl}. Enabled: ${settings.data.enabled}.`);
+const c = connection();
+console.log(`[notifier] Seerr at ${c.seerrUrl}${c.seerrApiKey ? '' : ' (no API key yet: open the settings page)'}. Enabled: ${settings.data.enabled}.`);
 if (settings.data.enabled) runNow().then(schedule);

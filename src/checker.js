@@ -14,13 +14,15 @@ const HISTORY_LIMIT = 100;
  * State for a user is saved only after their email was sent, so a failed send
  * is retried on the next run.
  */
-export async function runCheck({ seerr, mediaServers, settings, state, mailer, links, log = console }) {
+export async function runCheck({ seerr, mediaServers, settings, state, mailer, links, onUsers, log = console }) {
   const summary = { users: 0, items: 0, emails: 0, errors: [] };
   const mediaCache = new Map();
   const episodeCache = new Map();
   state.data.users ||= {};
 
-  const users = (await seerr.getUsers()).filter(
+  const allUsers = await seerr.getUsers();
+  onUsers?.(allUsers); // may switch off new users, so read disabledUsers after it
+  const users = allUsers.filter(
     (u) => u.email && !settings.disabledUsers.includes(u.id)
   );
 
