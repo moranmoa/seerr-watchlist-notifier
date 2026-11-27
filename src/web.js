@@ -4,7 +4,7 @@ import { CONNECTION_FIELDS, SECRET_FIELDS, publicSettings, resolveConnection, tr
 import { clearCookie, loadSecret, readSession, samePassword, seerrLogin, sessionCookie } from './auth.js';
 import { SeerrClient } from './seerr.js';
 import { createMediaServers } from './mediaserver.js';
-import { applyNewUsers } from './users.js';
+import { applyNewUsers, isEmail } from './users.js';
 
 const page = fs.readFileSync(new URL('../public/index.html', import.meta.url));
 const icon = fs.readFileSync(new URL('../public/favicon.svg', import.meta.url));
@@ -173,7 +173,7 @@ export function startWebServer({ config, settings, state, getSeerr, connection, 
           users.map((u) => ({
             id: u.id,
             name: u.displayName || u.username || u.email,
-            email: u.email || '',
+            email: isEmail(u.email) ? u.email : '',
             enabled: !settings.data.disabledUsers.includes(u.id),
           }))
         );

@@ -1,4 +1,12 @@
 /**
+ * True for a real email address. Seerr fills the email field with the
+ * Jellyfin username when a Jellyfin user has no address, so that's skipped.
+ */
+export function isEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+}
+
+/**
  * Records users that appeared in Seerr since the last look. With "add new
  * users automatically" off, a new user starts with notifications switched off.
  * The first time this runs, every existing user is just recorded as known.

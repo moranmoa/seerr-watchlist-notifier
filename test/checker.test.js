@@ -153,3 +153,37 @@ test('Jellyfin requests use the MediaBrowser Authorization header', async () => 
   assert.match(seen.Authorization, /^MediaBrowser .*Token="secret"/);
   assert.equal(seen['X-Emby-Token'], undefined);
 });
+
+test('a Jellyfin username in the email field is not used as an address', async () => {
+  const { db, run, sent, state } = setup();
+  db.users[0].email = 'dana'; // what Seerr stores for a Jellyfin user with no email
+  await run();
+  db.episodes.jf20.push('S01E03');
+  const summary = await run();
+  assert.equal(sent.length, 0);
+  assert.equal(summary.errors.length, 0, 'no failed send attempts');
+  assert.equal(state.data.users[1], undefined);
+});
+
+test('adding an email starts a baseline, then emails go to it', async () => {
+  const { db, run, sent } = setup();
+  db.users[0].email = '';
+  await run();
+  db.users[0].email = 'dana@example.com';
+  await run(); // baseline: no flood of already-available items
+  assert.equal(sent.length, 0);
+  db.episodes.jf20.push('S01E03');
+  await run();
+  assert.equal(sent[0].user.email, 'dana@example.com');
+});
+
+test('a changed email is used on the next check', async () => {
+  const { db, run, sent } = setup();
+  await run();
+  db.users[0].email = 'dana.new@example.com';
+  db.episodes.jf20.push('S01E03');
+  await run();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].user.email, 'dana.new@example.com');
+  assert.deepEqual(sent[0].items[0].added, ['S01E03'], 'history is kept, only the new episode is sent');
+});

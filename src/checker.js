@@ -1,3 +1,5 @@
+import { isEmail } from './users.js';
+
 const STATUS_PARTIALLY_AVAILABLE = 4;
 const STATUS_AVAILABLE = 5;
 const HISTORY_LIMIT = 100;
@@ -22,8 +24,9 @@ export async function runCheck({ seerr, mediaServers, settings, state, mailer, l
 
   const allUsers = await seerr.getUsers();
   onUsers?.(allUsers); // may switch off new users, so read disabledUsers after it
+  // Users are read fresh every run, so an added or changed email is used right away.
   const users = allUsers.filter(
-    (u) => u.email && !settings.disabledUsers.includes(u.id)
+    (u) => isEmail(u.email) && !settings.disabledUsers.includes(u.id)
   );
 
   for (const user of users) {
