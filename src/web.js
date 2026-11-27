@@ -1,7 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
-import crypto from 'node:crypto';
-import { CONNECTION_FIELDS, SECRET_FIELDS, publicSettings, trimSlash } from './config.js';
+import { CONNECTION_FIELDS, SECRET_FIELDS, publicSettings, resolveConnection, trimSlash } from './config.js';
+import { clearCookie, loadSecret, readSession, samePassword, seerrLogin, sessionCookie } from './auth.js';
 import { SeerrClient } from './seerr.js';
 import { createMediaServers } from './mediaserver.js';
 import { applyNewUsers } from './users.js';
@@ -22,15 +22,8 @@ async function readJson(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
-function authorized(req, password) {
-  if (!password) return true;
-  const header = req.headers.authorization || '';
-  if (!header.startsWith('Basic ')) return false;
-  const given = Buffer.from(header.slice(6), 'base64').toString().split(':').slice(1).join(':');
-  const a = crypto.createHash('sha256').update(given).digest();
-  const b = crypto.createHash('sha256').update(password).digest();
-  return crypto.timingSafeEqual(a, b);
-}
+const isHttps = (req) => req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket.encrypted);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function checkUrl(value, label) {
   const url = trimSlash(value);
@@ -96,21 +89,63 @@ async function testConnection(body, connection) {
 }
 
 export function startWebServer({ config, settings, state, getSeerr, connection, status, mailer, runNow, onSettingsChanged }) {
-  if (!config.adminPassword) {
-    console.warn('[web] ADMIN_PASSWORD is not set: the settings page is open to anyone who can reach it.');
-  }
+  const secret = loadSecret(config.dataDir);
+  // Seerr's address must be known before anyone can sign in with a Seerr account.
+  const hasSeerrUrl = () => Boolean(settings.data.seerrUrl || config.seerrUrl);
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     try {
       if (url.pathname === '/health') return send(res, 200, { ok: true });
+      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, page, 'text/html; charset=utf-8');
 
-      if (!authorized(req, config.adminPassword)) {
-        res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Watchlist Notifier"' });
-        return res.end();
+      if (req.method === 'GET' && url.pathname === '/api/login-info') {
+        return send(res, 200, { needsSeerrUrl: !hasSeerrUrl(), seerrUrl: resolveConnection(settings.data).seerrUrl });
       }
 
-      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, page, 'text/html; charset=utf-8');
+      if (req.method === 'POST' && url.pathname === '/api/login') {
+        const body = await readJson(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        if (!username || !password) throw new Error('Enter your Seerr username and password');
+
+        let user;
+        if (config.adminPassword && samePassword(password, config.adminPassword)) {
+          // Fallback login from the ADMIN_PASSWORD env var, for when Seerr can't be used.
+          user = { id: 0, name: username };
+        } else {
+          const seerrUrl = hasSeerrUrl() ? resolveConnection(settings.data).seerrUrl : checkUrl(body.seerrUrl, 'Seerr address');
+          if (!seerrUrl) throw new Error('Enter the Seerr address');
+          try {
+            const result = await seerrLogin(seerrUrl, username, password);
+            user = result.user;
+            const patch = {};
+            if (!hasSeerrUrl()) patch.seerrUrl = seerrUrl;
+            if (result.apiKey && result.apiKey !== settings.data.seerrApiKey) patch.seerrApiKey = result.apiKey;
+            if (Object.keys(patch).length) {
+              const before = { ...settings.data };
+              settings.update(patch);
+              onSettingsChanged(before);
+            }
+          } catch (err) {
+            await pause(800); // slows down password guessing
+            throw err;
+          }
+        }
+        res.setHeader('Set-Cookie', sessionCookie(secret, user, isHttps(req)));
+        console.log(`[web] ${user.name} signed in`);
+        return send(res, 200, { user });
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/logout') {
+        res.setHeader('Set-Cookie', clearCookie);
+        return send(res, 200, { ok: true });
+      }
+
+      const session = readSession(secret, req);
+      if (!session) return send(res, 401, { error: 'Please sign in' });
+
+      if (req.method === 'GET' && url.pathname === '/api/me') return send(res, 200, { user: session });
 
       if (req.method === 'GET' && url.pathname === '/api/status') {
         return send(res, 200, { settings: publicSettings(settings.data), status, history: state.data.history || [] });

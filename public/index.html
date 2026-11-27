@@ -114,6 +114,16 @@
   .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .drawer footer { padding:14px 18px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; }
 
+  /* Login */
+  .login { position:fixed; inset:0; z-index:30; display:grid; place-items:center; padding:16px; background:radial-gradient(900px 500px at 50% -10%, #2b2258 0%, transparent 65%), var(--bg); }
+  .login form { width:min(400px,100%); background:var(--card); border:1px solid var(--line); border-radius:18px; padding:28px 24px; box-shadow:0 20px 60px #0009; }
+  .login .logo { margin:0 auto 14px; width:56px; height:56px; font-size:28px; }
+  .login h1 { text-align:center; font-size:20px; margin:0 0 4px; }
+  .login p.sub { text-align:center; color:var(--muted); font-size:13.5px; margin:0 0 22px; }
+  .login .btn { width:100%; justify-content:center; padding:10px; margin-top:6px; }
+  .login .error { color:var(--bad); font-size:13px; min-height:18px; margin-top:10px; text-align:center; }
+  .who { color:var(--muted); font-size:13px; }
+
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--card2); border:1px solid var(--line); padding:10px 16px; border-radius:10px; display:none; z-index:20; box-shadow:0 10px 30px #0008; }
   #toast.err { border-color:var(--bad); }
 </style>
@@ -127,6 +137,8 @@
     <span class="pill" id="pill">Off</span>
     <button class="btn" id="run">↻ Check now</button>
     <button class="btn" id="openSettings">⚙ Settings</button>
+    <span class="who" id="who"></span>
+    <button class="btn small" id="logout" title="Sign out">Sign out</button>
   </header>
 
   <div class="banner" id="setupBanner" hidden>
@@ -200,7 +212,7 @@
       <h2>Seerr</h2>
       <p class="desc">Where your users and watchlists live. Your Jellyfin server is read from Seerr, so there is nothing else to connect.</p>
       <div class="field"><label for="seerrUrl">Server address<span class="req">Required</span></label><input class="input" id="seerrUrl" placeholder="http://seerr:5055"><span class="hint" id="seerrUrlHint">The address this service uses to reach Seerr.</span></div>
-      <div class="field"><label for="seerrApiKey">API key<span class="req">Required</span></label><input class="input" id="seerrApiKey" type="password" autocomplete="off"><span class="hint" id="seerrApiKeyHint">In Seerr: Settings → General → API Key.</span></div>
+      <div class="field"><label for="seerrApiKey">API key<span class="req">Required</span></label><input class="input" id="seerrApiKey" type="password" autocomplete="off"><span class="hint" id="seerrApiKeyHint">Filled in automatically when you sign in with a Seerr admin account. Otherwise copy it from Seerr: Settings → General → API Key.</span></div>
       <div class="row"><button class="btn small" data-test="seerr">Test connection</button><span class="result" id="res-seerr"></span></div>
     </section>
 
@@ -222,6 +234,19 @@
 </aside>
 <div id="toast"></div>
 
+<div class="login" id="login" hidden>
+  <form id="loginForm" autocomplete="on">
+    <div class="logo">🔔</div>
+    <h1>Watchlist Notifier</h1>
+    <p class="sub">Sign in with your Seerr admin account</p>
+    <div class="field" id="loginUrlField" hidden><label for="loginSeerrUrl">Seerr address<span class="req">Required</span></label><input class="input" id="loginSeerrUrl" placeholder="http://seerr:5055"><span class="hint">Only needed the first time.</span></div>
+    <div class="field"><label for="loginUser">Email or username</label><input class="input" id="loginUser" autocomplete="username" required></div>
+    <div class="field"><label for="loginPass">Password</label><input class="input" id="loginPass" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary" id="loginBtn" type="submit">Sign in</button>
+    <div class="error" id="loginError"></div>
+  </form>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const CONN = ['seerrUrl', 'seerrApiKey'];
@@ -241,9 +266,37 @@ function toast(msg, bad) {
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/login') showLogin();
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
+
+// Login
+let started = false;
+async function showLogin() {
+  if (!$('login').hidden) return;
+  closeSettings();
+  $('login').hidden = false;
+  try {
+    const info = await api('/api/login-info');
+    $('loginUrlField').hidden = !info.needsSeerrUrl;
+    $('loginSeerrUrl').required = info.needsSeerrUrl;
+  } catch {}
+  $(($('loginUrlField').hidden ? 'loginUser' : 'loginSeerrUrl')).focus();
+}
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginBtn').disabled = true;
+  $('loginError').textContent = '';
+  try {
+    const { user } = await api('/api/login', { username: $('loginUser').value, password: $('loginPass').value, seerrUrl: $('loginSeerrUrl').value });
+    $('loginPass').value = '';
+    $('login').hidden = true;
+    start(user);
+  } catch (err) { $('loginError').textContent = err.message; }
+  $('loginBtn').disabled = false;
+};
+$('logout').onclick = async () => { await api('/api/logout', {}); location.reload(); };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function ago(iso) {
@@ -397,8 +450,15 @@ $('test').onclick = async () => {
   $('test').disabled = false;
 };
 
-refresh().then(() => { loadUsers(); if (!settings.configured) openSettings(); }).catch((e) => toast(e.message, true));
-setInterval(() => refresh().catch(() => {}), 10000);
+async function start(user) {
+  $('who').textContent = user.name;
+  await refresh();
+  loadUsers();
+  if (!settings.configured) openSettings();
+  if (!started) setInterval(() => $('login').hidden && refresh().catch(() => {}), 10000);
+  started = true;
+}
+api('/api/me').then(({ user }) => start(user)).catch(() => {});
 </script>
 </body>
 </html>
