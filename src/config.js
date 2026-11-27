@@ -32,9 +32,12 @@ export const config = {
   },
 };
 
-/** Connection fields the settings page can change. Values saved there win over env vars. */
-export const CONNECTION_FIELDS = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken'];
-export const SECRET_FIELDS = ['seerrApiKey', 'jellyfinApiKey', 'plexToken'];
+/**
+ * Connection fields the settings page can change. Values saved there win over env vars.
+ * Jellyfin is read from Seerr; Jellyfin/Plex overrides are env vars only.
+ */
+export const CONNECTION_FIELDS = ['seerrUrl', 'seerrApiKey'];
+export const SECRET_FIELDS = ['seerrApiKey'];
 
 /** Defaults for the settings the admin can change in the web page. */
 export const defaultSettings = {
@@ -48,18 +51,18 @@ export const defaultSettings = {
   knownUsers: null, // ids seen so far; null until the first user list is read
   seerrUrl: '',
   seerrApiKey: '',
-  jellyfinUrl: '',
-  jellyfinApiKey: '',
-  plexUrl: '',
-  plexToken: '',
 };
 
 /** The connection values in effect: the settings page first, then env vars. */
 export function resolveConnection(settings) {
-  const out = {};
-  for (const f of CONNECTION_FIELDS) out[f] = settings[f] || config[f] || '';
-  out.seerrUrl ||= 'http://localhost:5055';
-  return out;
+  return {
+    seerrUrl: settings.seerrUrl || config.seerrUrl || 'http://localhost:5055',
+    seerrApiKey: settings.seerrApiKey || config.seerrApiKey || '',
+    jellyfinUrl: config.jellyfinUrl,
+    jellyfinApiKey: config.jellyfinApiKey,
+    plexUrl: config.plexUrl,
+    plexToken: config.plexToken,
+  };
 }
 
 /**

@@ -38,7 +38,7 @@ function checkUrl(value, label) {
   return url;
 }
 
-const URL_LABELS = { seerrUrl: 'Seerr URL', jellyfinUrl: 'Jellyfin URL', plexUrl: 'Plex URL' };
+const URL_LABELS = { seerrUrl: 'Seerr URL' };
 
 /** Validates the settings the page is allowed to change. */
 function cleanSettings(body) {
@@ -80,27 +80,19 @@ async function testConnection(body, connection) {
       conn[f] = SECRET_FIELDS.includes(f) ? String(body[f]).trim() : checkUrl(body[f], URL_LABELS[f]);
     }
   }
+  if (!conn.seerrApiKey) throw new Error('Enter the Seerr API key');
   const seerr = new SeerrClient({ url: conn.seerrUrl, apiKey: conn.seerrApiKey });
+  const main = await seerr.getMainSettings().catch((err) => {
+    throw new Error(/ 403 | 401 /.test(err.message) ? 'Seerr rejected the API key' : `Could not reach Seerr: ${err.message}`);
+  });
 
-  if (body.kind === 'seerr') {
-    if (!conn.seerrApiKey) throw new Error('Enter the Seerr API key');
-    const main = await seerr.getMainSettings().catch((err) => {
-      throw new Error(/ 403 | 401 /.test(err.message) ? 'Seerr rejected the API key' : `Could not reach Seerr: ${err.message}`);
-    });
-    return `Connected to ${main.applicationTitle || 'Seerr'}`;
-  }
-
+  // Report which media server episodes will be read from, since that comes from Seerr.
   const servers = await createMediaServers(conn, seerr);
-  if (body.kind === 'jellyfin') {
-    if (!servers.jellyfin) throw new Error('No Jellyfin details: enter them, or set up Jellyfin in Seerr');
-    return `Connected to ${await servers.jellyfin.ping()}`;
+  let media = 'no Jellyfin found in Seerr, so shows are checked per season';
+  if (servers.jellyfin) {
+    media = await servers.jellyfin.ping().then((name) => `episodes from ${name}`, (err) => `Jellyfin: ${err.message}`);
   }
-  if (body.kind === 'plex') {
-    if (!conn.plexToken) throw new Error('Enter the Plex token');
-    if (!servers.plex) throw new Error('No Plex URL: enter it, or set up Plex in Seerr');
-    return `Connected to ${await servers.plex.ping()}`;
-  }
-  throw new Error('Unknown connection');
+  return `Connected to ${main.applicationTitle || 'Seerr'} · ${media}`;
 }
 
 export function startWebServer({ config, settings, state, getSeerr, connection, status, mailer, runNow, onSettingsChanged }) {

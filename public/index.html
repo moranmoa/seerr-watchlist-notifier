@@ -198,26 +198,10 @@
   <div class="body">
     <section class="card">
       <h2>Seerr</h2>
-      <p class="desc">Where your users and watchlists live.</p>
+      <p class="desc">Where your users and watchlists live. Your Jellyfin server is read from Seerr, so there is nothing else to connect.</p>
       <div class="field"><label for="seerrUrl">Server address<span class="req">Required</span></label><input class="input" id="seerrUrl" placeholder="http://seerr:5055"><span class="hint" id="seerrUrlHint">The address this service uses to reach Seerr.</span></div>
       <div class="field"><label for="seerrApiKey">API key<span class="req">Required</span></label><input class="input" id="seerrApiKey" type="password" autocomplete="off"><span class="hint" id="seerrApiKeyHint">In Seerr: Settings → General → API Key.</span></div>
       <div class="row"><button class="btn small" data-test="seerr">Test connection</button><span class="result" id="res-seerr"></span></div>
-    </section>
-
-    <section class="card">
-      <h2>Jellyfin<span class="opt-tag">Optional</span></h2>
-      <p class="desc">Used to spot new episodes. Leave empty to use the Jellyfin server already set up in Seerr.</p>
-      <div class="field"><label for="jellyfinUrl">Server address</label><input class="input" id="jellyfinUrl" placeholder="http://jellyfin:8096"><span class="hint" id="jellyfinUrlHint"></span></div>
-      <div class="field"><label for="jellyfinApiKey">API key</label><input class="input" id="jellyfinApiKey" type="password" autocomplete="off"><span class="hint" id="jellyfinApiKeyHint">In Jellyfin: Dashboard → API Keys.</span></div>
-      <div class="row"><button class="btn small" data-test="jellyfin">Test connection</button><span class="result" id="res-jellyfin"></span></div>
-    </section>
-
-    <section class="card">
-      <h2>Plex<span class="opt-tag">Only if you use Plex</span></h2>
-      <p class="desc">Without a token, shows on Plex are checked per season instead of per episode. The address is taken from Seerr when empty.</p>
-      <div class="field"><label for="plexUrl">Server address</label><input class="input" id="plexUrl" placeholder="http://plex:32400"><span class="hint" id="plexUrlHint"></span></div>
-      <div class="field"><label for="plexToken">Plex token<span class="req" id="plexReq" hidden>Required for Plex</span></label><input class="input" id="plexToken" type="password" autocomplete="off"><span class="hint" id="plexTokenHint">How to find it: support.plex.tv → "Finding an authentication token".</span></div>
-      <div class="row"><button class="btn small" data-test="plex">Test connection</button><span class="result" id="res-plex"></span></div>
     </section>
 
     <section class="card">
@@ -240,8 +224,8 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const CONN = ['seerrUrl', 'seerrApiKey', 'jellyfinUrl', 'jellyfinApiKey', 'plexUrl', 'plexToken'];
-const SECRET = ['seerrApiKey', 'jellyfinApiKey', 'plexToken'];
+const CONN = ['seerrUrl', 'seerrApiKey'];
+const SECRET = ['seerrApiKey'];
 const USERS_SHOWN = 6;
 let settings = {}, users = [], showAllUsers = false;
 
@@ -369,7 +353,6 @@ function fillSettings() {
       if (hint && !info.value) hint.textContent = 'Using the environment variable value shown. Type here to override it.';
     }
   }
-  $('plexReq').hidden = !(c.plexUrl.value || c.plexUrl.envValue);
   $('intervalMinutes').value = settings.intervalMinutes;
   $('language').value = settings.language;
   document.querySelectorAll('.result').forEach((r) => (r.textContent = ''));
@@ -382,7 +365,6 @@ $('closeSettings').onclick = closeSettings;
 $('cancelSettings').onclick = closeSettings;
 $('scrim').onclick = closeSettings;
 document.addEventListener('keydown', (e) => e.key === 'Escape' && closeSettings());
-$('plexUrl').oninput = () => ($('plexReq').hidden = !$('plexUrl').value && !settings.connection.plexUrl.envValue);
 
 function formValues() {
   const v = {};
