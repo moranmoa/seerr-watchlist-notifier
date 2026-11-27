@@ -9,8 +9,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
 COPY public ./public
 
-RUN mkdir -p /data && chown node:node /data
-USER node
+# Runs as root so a bind-mounted ./data folder (created by Docker as root) is writable.
+RUN mkdir -p /data
 VOLUME /data
 EXPOSE 5056
 

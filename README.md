@@ -27,10 +27,14 @@ The first time an item is seen for a user, it is only recorded. Turning the serv
 3. Copy `docker-compose.example.yml` to `docker-compose.yml`, fill in the values and run:
 
    ```sh
-   docker compose up -d --build
+   docker compose up -d
    ```
 
 4. Open `http://<host>:5056`, sign in with any username and the `ADMIN_PASSWORD`, send a test email and switch **Enable notifications** on.
+
+## Updates
+
+Every push to `main` is tested and published as `ghcr.io/moranmoa/seerr-watchlist-notifier:latest` (amd64 and arm64). Version tags such as `v1.2.0` also publish `1.2.0` and `1.2`. The example compose file includes [Watchtower](https://containrrr.dev/watchtower/), which checks hourly and updates the container when a new `latest` image appears. Settings and state in `/data` are kept across updates.
 
 ## Configuration
 
