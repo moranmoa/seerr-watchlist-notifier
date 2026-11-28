@@ -43,7 +43,7 @@ const URL_LABELS = { seerrUrl: 'Seerr URL', jellyfinUrl: 'Jellyfin URL', plexUrl
 /** Validates the settings the page is allowed to change. */
 function cleanSettings(body) {
   const out = {};
-  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers']) {
+  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers', 'skipSeerrDuplicates']) {
     if (k in body) out[k] = Boolean(body[k]);
   }
   if ('intervalMinutes' in body) {

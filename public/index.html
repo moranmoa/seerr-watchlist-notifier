@@ -182,6 +182,11 @@
           <div class="txt"><b>New episodes</b><span>When new episodes of a watchlisted show arrive</span></div>
           <label class="sw"><input type="checkbox" id="notifyEpisodes" aria-label="New episodes"><i></i></label>
         </div>
+        <div class="opt">
+          <div class="icon">🤝</div>
+          <div class="txt"><b>Skip what Seerr already sent</b><span>No email for titles the user requested, when Seerr's own "now available" email goes to them</span></div>
+          <label class="sw"><input type="checkbox" id="skipSeerrDuplicates" aria-label="Skip what Seerr already sent"><i></i></label>
+        </div>
       </section>
 
       <section class="card">
@@ -372,7 +377,7 @@ const COLORS = ['#7c6cf6', '#ec4899', '#14b8a6', '#f59e0b', '#3b82f6', '#ef4444'
 function renderMain(data) {
   settings = data.settings;
   const st = data.status;
-  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers']) $(k).checked = settings[k];
+  for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers', 'skipSeerrDuplicates']) $(k).checked = settings[k];
   $('notifyMovies').disabled = $('notifyEpisodes').disabled = !settings.enabled;
   $('setupBanner').hidden = settings.configured;
 
@@ -415,7 +420,7 @@ async function save(patch, quiet) {
   }
 }
 
-for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers']) $(k).onchange = (e) => save({ [k]: e.target.checked });
+for (const k of ['enabled', 'notifyMovies', 'notifyEpisodes', 'autoAddNewUsers', 'skipSeerrDuplicates']) $(k).onchange = (e) => save({ [k]: e.target.checked });
 
 $('run').onclick = async () => {
   try { await api('/api/run', {}); toast('Check started'); setTimeout(refresh, 600); } catch (e) { toast(e.message, true); }

@@ -16,10 +16,16 @@ const HISTORY_LIMIT = 100;
  * State for a user is saved only after their email was sent, so a failed send
  * is retried on the next run.
  */
-export async function runCheck({ seerr, mediaServers, settings, state, mailer, links, onUsers, log = console }) {
+export async function runCheck({
+  seerr, mediaServers, settings, state, mailer, links, onUsers,
+  seerrSendsAvailableEmail = async () => false, // (user) => does Seerr email this user when a request is available?
+  log = console,
+}) {
   const summary = { users: 0, items: 0, emails: 0, errors: [] };
   const mediaCache = new Map();
   const episodeCache = new Map();
+  const seerrEmailCache = new Map();
+  const seerrEmailsUser = (user) => cached(seerrEmailCache, user.id, () => seerrSendsAvailableEmail(user).catch(() => false));
   state.data.users ||= {};
 
   const allUsers = await seerr.getUsers();
@@ -61,10 +67,15 @@ export async function runCheck({ seerr, mediaServers, settings, state, mailer, l
           url: links.item(item.mediaType, item.tmdbId),
         };
 
+        // Seerr itself emails the person who requested a title when it becomes available.
+        const requestedSeasons = settings.skipSeerrDuplicates && (await seerrEmailsUser(user))
+          ? requestsBy(details.mediaInfo, user.id)
+          : null;
+
         if (item.mediaType === 'movie') {
           const available = status === STATUS_AVAILABLE;
           nextItems[key] = { available };
-          if (prev && !prev.available && available && settings.notifyMovies) {
+          if (prev && !prev.available && available && settings.notifyMovies && !requestedSeasons) {
             notifications.push({ ...base, kind: 'movie' });
           }
         } else {
@@ -75,8 +86,18 @@ export async function runCheck({ seerr, mediaServers, settings, state, mailer, l
           // change re-baselines. An empty list (nothing on the server yet) fits any source.
           const comparable = prev && (prev.source === source || !prev.episodes?.length);
           const known = new Set(comparable ? prev.episodes : []);
-          const added = keys.filter((k) => !known.has(k));
+          let added = keys.filter((k) => !known.has(k));
           nextItems[key] = { source, episodes: [...new Set([...known, ...keys])].sort() };
+          if (requestedSeasons) {
+            // Drop episodes of seasons this user requested that are now complete: Seerr emails about those.
+            const done = new Set(
+              (details.mediaInfo?.seasons || []).filter((s) => s.status === STATUS_AVAILABLE).map((s) => s.seasonNumber)
+            );
+            added = added.filter((k) => {
+              const season = Number(/^S(\d+)/.exec(k)?.[1]);
+              return !(done.has(season) && (requestedSeasons.has(season) || requestedSeasons.has('all')));
+            });
+          }
           if (comparable && added.length && settings.notifyEpisodes) {
             notifications.push({ ...base, kind: source === 'seasons' ? 'seasons' : 'episodes', added: added.sort() });
           }
@@ -111,6 +132,26 @@ export async function runCheck({ seerr, mediaServers, settings, state, mailer, l
 
   for (const e of summary.errors) log.warn(`[check] ${e}`);
   return summary;
+}
+
+const REQUEST_APPROVED = 2;
+const REQUEST_COMPLETED = 5;
+
+/**
+ * Seasons this user requested (approved or completed requests), or null if
+ * they never requested it. A movie request gives the set {'all'}.
+ */
+function requestsBy(mediaInfo, userId) {
+  const mine = (mediaInfo?.requests || []).filter(
+    (r) => r.requestedBy?.id === userId && (r.status === REQUEST_APPROVED || r.status === REQUEST_COMPLETED) && !r.is4k
+  );
+  if (!mine.length) return null;
+  const seasons = new Set();
+  for (const r of mine) {
+    if (!r.seasons?.length) seasons.add('all');
+    for (const s of r.seasons || []) seasons.add(s.seasonNumber);
+  }
+  return seasons;
 }
 
 async function cached(map, key, fn) {

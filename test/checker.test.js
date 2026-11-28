@@ -35,6 +35,7 @@ function setup() {
       state,
       mailer,
       links: { item: (t, id) => `http://seerr/${t}/${id}` },
+      seerrSendsAvailableEmail: async () => Boolean(db.seerrEmails),
       log: { warn() {} },
     });
   return { db, sent, state, settings, run, mailer };
@@ -203,4 +204,56 @@ test('digest has an unsubscribe link only when a public address is set', () => {
   const msg = renderDigest({ ...base, unsubscribeUrl: 'https://n.example/unsubscribe/1-abc' });
   assert.match(msg.html, /href="https:\/\/n\.example\/unsubscribe\/1-abc"/);
   assert.match(msg.text, /Unsubscribe from these emails: https:\/\/n\.example\/unsubscribe\/1-abc/);
+});
+
+test('a movie the user requested is left to Seerr when Seerr emails them', async () => {
+  const { db, run, sent } = setup();
+  db.seerrEmails = true;
+  db.movies[10].mediaInfo.requests = [{ status: 2, requestedBy: { id: 1 }, seasons: [] }];
+  await run();
+  db.movies[10].mediaInfo.status = 5;
+  await run();
+  assert.equal(sent.length, 0, "Seerr's own email covers it");
+});
+
+test('a requested movie is still sent when Seerr does not email the user', async () => {
+  const { db, run, sent } = setup();
+  db.seerrEmails = false;
+  db.movies[10].mediaInfo.requests = [{ status: 2, requestedBy: { id: 1 }, seasons: [] }];
+  await run();
+  db.movies[10].mediaInfo.status = 5;
+  await run();
+  assert.equal(sent[0].items[0].kind, 'movie');
+});
+
+test('someone else requesting the movie does not stop the email', async () => {
+  const { db, run, sent } = setup();
+  db.seerrEmails = true;
+  db.movies[10].mediaInfo.requests = [{ status: 2, requestedBy: { id: 99 }, seasons: [] }];
+  await run();
+  db.movies[10].mediaInfo.status = 5;
+  await run();
+  assert.equal(sent.length, 1);
+});
+
+test('episodes completing a season the user requested are left to Seerr', async () => {
+  const { db, run, sent } = setup();
+  db.seerrEmails = true;
+  db.tv[20].mediaInfo.requests = [{ status: 2, requestedBy: { id: 1 }, seasons: [{ seasonNumber: 1 }] }];
+  await run();
+  db.episodes.jf20.push('S01E03', 'S02E01');
+  db.tv[20].mediaInfo.seasons = [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: 4 }];
+  await run();
+  assert.deepEqual(sent[0].items[0].added, ['S02E01'], 'only the unrequested season is in our email');
+});
+
+test('switching the skip setting off sends everything', async () => {
+  const { db, run, sent, settings } = setup();
+  settings.skipSeerrDuplicates = false;
+  db.seerrEmails = true;
+  db.movies[10].mediaInfo.requests = [{ status: 2, requestedBy: { id: 1 }, seasons: [] }];
+  await run();
+  db.movies[10].mediaInfo.status = 5;
+  await run();
+  assert.equal(sent.length, 1);
 });

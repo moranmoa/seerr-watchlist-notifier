@@ -29,11 +29,52 @@ async function getMainSettings() {
   return mainSettings || {};
 }
 
+const SEERR_PUBLIC_LOGO = 'https://raw.githubusercontent.com/seerr-team/seerr/refs/heads/develop/public/logo_full.svg';
+const MEDIA_AVAILABLE = 8; // Seerr's Notification.MEDIA_AVAILABLE bit
+
+/** Seerr's base address for links in emails. */
+const seerrLinkBase = (main) =>
+  config.seerrPublicUrl || (main.applicationUrl || '').replace(/\/+$/, '') || connection().seerrUrl;
+
+/** Matches Seerr's own email header: same logo choice, title and link. */
+async function getBrand() {
+  const main = mainSettings || (await getMainSettings());
+  let usePublicLogo = false;
+  try {
+    usePublicLogo = Boolean((await getSeerr().getEmailSettings()).options?.usePublicLogo);
+  } catch {
+    // keep the default
+  }
+  const appUrl = seerrLinkBase(main);
+  const ownUrl = (main.applicationUrl || '').replace(/\/+$/, '');
+  return {
+    appTitle: main.applicationTitle || 'Seerr',
+    appUrl,
+    logoUrl: usePublicLogo ? SEERR_PUBLIC_LOGO : ownUrl ? `${ownUrl}/logo_full.svg` : null,
+  };
+}
+
+/**
+ * Whether Seerr emails this user when one of their requests becomes available:
+ * Seerr's email agent is on and the user hasn't switched that email type off.
+ */
+let emailAgentOn = null;
+async function seerrSendsAvailableEmail(user) {
+  if (emailAgentOn === null) {
+    const email = await getSeerr().getEmailSettings();
+    emailAgentOn = Boolean(email.enabled && email.options?.smtpHost && email.options?.emailFrom);
+  }
+  if (!emailAgentOn) return false;
+  const types = (await getSeerr().getUserNotificationSettings(user.id)).notificationTypes?.email;
+  return types == null ? true : (types & MEDIA_AVAILABLE) !== 0;
+}
+
 const secret = loadSecret(config.dataDir);
 const mailer = new Mailer({
   getTransport: () => createTransport(config, getSeerr()),
   getLanguage: () => settings.data.language,
   getAppTitle: async () => (mainSettings || (await getMainSettings())).applicationTitle || 'Seerr',
+  getBrand,
   // No public address set means no unsubscribe link: a LAN-only link would not work from outside.
   getUnsubscribeUrl: (user) => {
     const base = connection().publicUrl;
@@ -55,8 +96,9 @@ async function runNow() {
   try {
     const seerr = getSeerr();
     const main = await getMainSettings();
-    const base = config.seerrPublicUrl || (main.applicationUrl || '').replace(/\/+$/, '') || connection().seerrUrl;
+    const base = seerrLinkBase(main);
     const mediaServers = await createMediaServers(connection(), seerr);
+    emailAgentOn = null; // re-read Seerr's email settings every run
     const summary = await runCheck({
       seerr,
       mediaServers,
@@ -65,6 +107,7 @@ async function runNow() {
       mailer,
       links: { item: (type, id) => `${base}/${type}/${id}` },
       onUsers: (users) => applyNewUsers(settings, users),
+      seerrSendsAvailableEmail,
     });
     state.save();
     status.lastSummary = { ...summary, seconds: Math.round((Date.now() - started) / 1000) };

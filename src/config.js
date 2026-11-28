@@ -48,6 +48,7 @@ export const defaultSettings = {
   language: 'en',
   notifyMovies: true,
   notifyEpisodes: true,
+  skipSeerrDuplicates: true, // don't email what Seerr already emails the requester about
   autoAddNewUsers: true,
   disabledUsers: [],
   knownUsers: null, // ids seen so far; null until the first user list is read

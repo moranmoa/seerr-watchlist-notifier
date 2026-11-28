@@ -60,6 +60,10 @@ export class SeerrClient {
     return this.get('/settings/plex');
   }
 
+  getUserNotificationSettings(userId) {
+    return this.get(`/user/${userId}/settings/notifications`);
+  }
+
   getEmailSettings() {
     return this.get('/settings/notifications/email');
   }
