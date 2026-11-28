@@ -11,7 +11,7 @@ services:
       # Lets Watchtower update this container when a new image is published
       - com.centurylinklabs.watchtower.enable=true
     environment:
-      TZ: Asia/Jerusalem
+      TZ: Etc/UTC
       # Sign in with your Seerr admin account. This is only a fallback password:
       # ADMIN_PASSWORD: change-me
       # The Seerr connection is set on the sign-in and settings pages.
@@ -40,4 +40,4 @@ services:
       WATCHTOWER_LABEL_ENABLE: "true"   # only update containers with the label above
       WATCHTOWER_POLL_INTERVAL: "3600"  # check for new images every hour
       WATCHTOWER_CLEANUP: "true"        # delete old images after updating
-      TZ: Asia/Jerusalem
+      TZ: Etc/UTC
