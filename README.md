@@ -105,7 +105,7 @@ The image is published for `amd64` and `arm64`. Settings and history are kept in
 |---|---|
 | **Send email notifications** | The main switch. When it's off nothing is checked or sent. |
 | **Movies / New episodes** | Choose what people hear about. |
-| **Skip what Seerr already sent** | Don't email about titles a user requested when Seerr's own "now available" email goes to them. For shows, only episodes that complete a season the user requested are skipped. |
+| **Skip what Seerr already sent** | Don't email about titles a user requested when Seerr's own "now available" email goes to them. For shows, episodes are only skipped once the whole request is available (that is when Seerr sends its email). A request that includes a season that has not aired yet is not complete, so those emails still come from here. |
 | **Status** | Last and next check, how many emails went out, and any warnings. **↻ Check now** runs a check right away. |
 | **Recent emails** | Who got an email and about what. |
 | **Users** | Switch emails on or off per person. **Add new Seerr users automatically** decides whether people who join Seerr later start with emails on or off. Users without a real email address in Seerr are skipped. |

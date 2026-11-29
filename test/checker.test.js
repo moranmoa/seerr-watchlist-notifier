@@ -257,3 +257,32 @@ test('switching the skip setting off sends everything', async () => {
   await run();
   assert.equal(sent.length, 1);
 });
+
+test('a request that includes an unaired season is not complete, so nothing is skipped', async () => {
+  const { db, run, sent } = setup();
+  db.seerrEmails = true;
+  // Requested seasons 1 and 2; season 2 hasn't aired yet.
+  db.tv[20].mediaInfo.requests = [{ status: 2, requestedBy: { id: 1 }, seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }] }];
+  await run();
+  db.episodes.jf20.push('S01E03'); // last episode of season 1
+  db.tv[20].mediaInfo.seasons = [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: 1 }];
+  await run();
+  assert.deepEqual(sent[0].items[0].added, ['S01E03'], 'Seerr will not email yet, so we do');
+
+  // Season 2 airs and completes: now the whole request is available and Seerr emails.
+  db.episodes.jf20.push('S02E01', 'S02E02');
+  db.tv[20].mediaInfo.seasons = [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: 5 }];
+  await run();
+  assert.equal(sent.length, 1, "the request is complete, Seerr's email covers it");
+});
+
+test('episodes of a still-airing requested season are emailed', async () => {
+  const { db, run, sent } = setup();
+  db.seerrEmails = true;
+  db.tv[20].mediaInfo.requests = [{ status: 2, requestedBy: { id: 1 }, seasons: [{ seasonNumber: 1 }] }];
+  await run();
+  db.episodes.jf20.push('S01E03');
+  db.tv[20].mediaInfo.seasons = [{ seasonNumber: 1, status: 4 }]; // partially available
+  await run();
+  assert.deepEqual(sent[0].items[0].added, ['S01E03']);
+});

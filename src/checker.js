@@ -68,14 +68,14 @@ export async function runCheck({
         };
 
         // Seerr itself emails the person who requested a title when it becomes available.
-        const requestedSeasons = settings.skipSeerrDuplicates && (await seerrEmailsUser(user))
-          ? requestsBy(details.mediaInfo, user.id)
+        const seerrCovered = settings.skipSeerrDuplicates && (await seerrEmailsUser(user))
+          ? seerrCovers(item.mediaType, details.mediaInfo, user.id)
           : null;
 
         if (item.mediaType === 'movie') {
           const available = status === STATUS_AVAILABLE;
           nextItems[key] = { available };
-          if (prev && !prev.available && available && settings.notifyMovies && !requestedSeasons) {
+          if (prev && !prev.available && available && settings.notifyMovies && !seerrCovered) {
             notifications.push({ ...base, kind: 'movie' });
           }
         } else {
@@ -88,15 +88,9 @@ export async function runCheck({
           const known = new Set(comparable ? prev.episodes : []);
           let added = keys.filter((k) => !known.has(k));
           nextItems[key] = { source, episodes: [...new Set([...known, ...keys])].sort() };
-          if (requestedSeasons) {
-            // Drop episodes of seasons this user requested that are now complete: Seerr emails about those.
-            const done = new Set(
-              (details.mediaInfo?.seasons || []).filter((s) => s.status === STATUS_AVAILABLE).map((s) => s.seasonNumber)
-            );
-            added = added.filter((k) => {
-              const season = Number(/^S(\d+)/.exec(k)?.[1]);
-              return !(done.has(season) && (requestedSeasons.has(season) || requestedSeasons.has('all')));
-            });
+          if (seerrCovered) {
+            // Drop episodes of seasons whose request just became complete: Seerr emails about those.
+            added = added.filter((k) => !seerrCovered.has(Number(/^S(\d+)/.exec(k)?.[1])));
           }
           if (comparable && added.length && settings.notifyEpisodes) {
             notifications.push({ ...base, kind: source === 'seasons' ? 'seasons' : 'episodes', added: added.sort() });
@@ -138,20 +132,37 @@ const REQUEST_APPROVED = 2;
 const REQUEST_COMPLETED = 5;
 
 /**
- * Seasons this user requested (approved or completed requests), or null if
- * they never requested it. A movie request gives the set {'all'}.
+ * What Seerr's own "available" email covers for this user, or null if nothing.
+ *
+ * Seerr emails the requester once a whole request is available: for a movie,
+ * when the movie is; for a show, when every season in that request is. A
+ * request that includes a season not out yet stays incomplete, so Seerr sends
+ * nothing and our email must not skip anything for it.
+ *
+ * Returns {'all'} for a requested movie, or the set of season numbers whose
+ * requests are now complete.
  */
-function requestsBy(mediaInfo, userId) {
+function seerrCovers(mediaType, mediaInfo, userId) {
   const mine = (mediaInfo?.requests || []).filter(
     (r) => r.requestedBy?.id === userId && (r.status === REQUEST_APPROVED || r.status === REQUEST_COMPLETED) && !r.is4k
   );
   if (!mine.length) return null;
-  const seasons = new Set();
+  if (mediaType === 'movie') return new Set(['all']);
+
+  const available = new Set(
+    (mediaInfo?.seasons || []).filter((s) => s.status === STATUS_AVAILABLE).map((s) => s.seasonNumber)
+  );
+  const covered = new Set();
   for (const r of mine) {
-    if (!r.seasons?.length) seasons.add('all');
-    for (const s of r.seasons || []) seasons.add(s.seasonNumber);
+    const seasons = (r.seasons || []).map((s) => s.seasonNumber);
+    const complete = seasons.length
+      ? seasons.every((n) => available.has(n))
+      : mediaInfo?.status === STATUS_AVAILABLE;
+    if (!complete) continue;
+    if (seasons.length) seasons.forEach((n) => covered.add(n));
+    else available.forEach((n) => covered.add(n));
   }
-  return seasons;
+  return covered.size ? covered : null;
 }
 
 async function cached(map, key, fn) {
